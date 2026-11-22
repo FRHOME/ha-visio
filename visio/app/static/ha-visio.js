@@ -12,14 +12,14 @@
 if (!window.__haVisio) {
 window.__haVisio = true;
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const SLUG = new URL(import.meta.url).searchParams.get('slug') || '';
 const SENSOR = 'sensor.ha_visio';
 
 // ---------------------------------------------------------------- i18n
 const I18N = {
   en: {
-    visio: 'Video call', everyone: 'Everyone', online: 'Online', offline: 'Offline', connecting: 'Connecting…',
+    visio: 'Video call', here: 'here', everyone: 'Everyone', online: 'Online', offline: 'Offline', connecting: 'Connecting…',
     notRunning: 'HA Visio add-on not reachable', noContacts: 'No contacts yet — pair another Home Assistant in the HA Visio panel.',
     incoming: 'Video call', from: '{0}', calling: 'Calling {0}…', ringing: 'Ringing…', answer: 'Answer', decline: 'Decline',
     cancel: 'Cancel', hangup: 'Hang up', mic: 'Microphone', cam: 'Camera', shrink: 'Shrink', expand: 'Expand',
@@ -33,7 +33,7 @@ const I18N = {
     errBusyLocal: 'A call is already in progress', errOffline: 'Not reachable', errUnavailable: 'Not available', errUnknownContact: 'Unknown contact',
   },
   fr: {
-    visio: 'Appel vidéo', everyone: 'Tout le monde', online: 'En ligne', offline: 'Hors ligne', connecting: 'Connexion…',
+    visio: 'Appel vidéo', here: 'ici', everyone: 'Tout le monde', online: 'En ligne', offline: 'Hors ligne', connecting: 'Connexion…',
     notRunning: 'Module HA Visio injoignable', noContacts: 'Aucun contact — appaire un autre Home Assistant dans le panneau HA Visio.',
     incoming: 'Appel vidéo', from: '{0}', calling: 'Appel de {0}…', ringing: 'Ça sonne…', answer: 'Répondre', decline: 'Refuser',
     cancel: 'Annuler', hangup: 'Raccrocher', mic: 'Micro', cam: 'Caméra', shrink: 'Réduire', expand: 'Agrandir',
@@ -178,6 +178,7 @@ class VisioClient extends EventTarget {
     const tr = kind === 'mic' ? this.local?.getAudioTracks()[0] : this.local?.getVideoTracks()[0];
     if (tr) { tr.enabled = !tr.enabled; this.emit(); }
   }
+  has(kind) { return !!(kind === 'mic' ? this.local?.getAudioTracks()[0] : this.local?.getVideoTracks()[0]); }
   muted(kind) {
     const tr = kind === 'mic' ? this.local?.getAudioTracks()[0] : this.local?.getVideoTracks()[0];
     return !tr || !tr.enabled;
@@ -414,6 +415,7 @@ class VisioOverlay extends HTMLElement {
     } else if (c && c.state === 'active') {
       const hasLocalVideo = client.local?.getVideoTracks().length > 0;
       const mic = client.muted('mic'), cam = client.muted('cam');
+      const hasMic = client.has('mic');
       html = `${client.mini ? '' : '<div class="backdrop" id="backdrop"></div>'}
         <div class="win ${client.mini ? 'mini' : 'big'}" id="win" style="${client.mini && this.pos ? `right:auto;bottom:auto;left:${this.pos.x}px;top:${this.pos.y}px` : ''}">
           <div class="placeholder"><div class="avatar">${esc(initial(c.name))}</div></div>
@@ -422,8 +424,8 @@ class VisioOverlay extends HTMLElement {
           <div class="top"><b>${esc(c.name)}</b><span>${esc(c.sub)} · <span id="clock" style="display:inline">${fmt(Math.floor((Date.now() - c.t0) / 1000))}</span></span></div>
           ${client.unstable ? `<div class="warn">${esc(t('unstable'))}</div>` : ''}
           <div class="bar">
-            <button class="round ${mic ? 'white' : 'grey'}" id="mic" title="${esc(t('mic'))}">${svg(mic ? P.micOff : P.mic)}</button>
-            <button class="round ${cam ? 'white' : 'grey'}" id="cam" title="${esc(t('cam'))}" ${hasLocalVideo ? '' : 'disabled style="opacity:.35"'}>${svg(cam ? P.videoOff : P.video)}</button>
+            <button class="round ${hasMic && mic ? 'white' : 'grey'}" id="mic" title="${esc(t('mic'))}" ${hasMic ? '' : 'disabled style="opacity:.35"'}>${svg(mic ? P.micOff : P.mic)}</button>
+            <button class="round ${hasLocalVideo && cam ? 'white' : 'grey'}" id="cam" title="${esc(t('cam'))}" ${hasLocalVideo ? '' : 'disabled style="opacity:.35"'}>${svg(cam ? P.videoOff : P.video)}</button>
             <button class="round grey" id="shrink" title="${esc(t('shrink'))}">${svg(P.shrink)}</button>
             <button class="round red" id="hangup" title="${esc(t('hangup'))}">${svg(P.hangup)}</button>
           </div>
@@ -544,7 +546,7 @@ class HaVisioCard extends HTMLElement {
       const btns = eps.map((e) => `<button data-c="${esc(c.id)}" data-e="${esc(e.id)}" data-l="${esc(e.name)}" ${off ? 'disabled' : ''}>
         <ha-icon icon="${esc(e.icon || (e.kind === 'person' ? 'mdi:account' : 'mdi:tablet'))}"></ha-icon>${esc(e.name)}</button>`).join('');
       return `<div class="contact"><div class="name"><span class="dot ${c.online ? 'on' : ''}"></span>${esc(c.name)}
-        ${c.online ? '' : `<small>${esc(t('offline'))}</small>`}</div><div class="targets">${all}${btns}</div></div>`;
+        ${c.local ? `<small>${esc(t('here'))}</small>` : c.online ? '' : `<small>${esc(t('offline'))}</small>`}</div><div class="targets">${all}${btns}</div></div>`;
     }).join('');
     const title = cfg.title === undefined ? t('visio') : cfg.title;
     this.shadowRoot.innerHTML = `<style>${CARD_CSS}</style><ha-card>

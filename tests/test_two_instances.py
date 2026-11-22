@@ -54,12 +54,17 @@ class Browser:
         await self.ws.send_json(m)
 
 
+def remote(st):
+    """Contacts minus the local pseudo-contact (this instance itself)."""
+    return {**st, "contacts": [c for c in st["contacts"] if not c.get("local")]}
+
+
 async def wait_online(s, base, n=1, timeout=25):
     end = time.time() + timeout
     while time.time() < end:
         _, st = await api(s, base, "GET", "/api/state")
-        if isinstance(st, dict) and sum(c["online"] for c in st["contacts"]) >= n:
-            return st
+        if isinstance(st, dict) and sum(c["online"] for c in remote(st)["contacts"]) >= n:
+            return remote(st)
         await asyncio.sleep(0.5)
     return st
 
@@ -184,6 +189,40 @@ async def main():
         e = await caller.expect("ended")
         check(e["reason"] == "disconnected", "caller told the other side dropped")
 
+        print("Intercom: call inside the same instance")
+        _, st_b = await api(s, B, "GET", "/api/state")
+        local = [c for c in st_b["contacts"] if c.get("local")]
+        check(local and local[0]["name"] == "toulouse" and {e["name"] for e in local[0]["endpoints"]} >= {"Tablette salon"}, "local contact listed first with own endpoints")
+        tablet = Browser(s, B, {"User-Agent": "Mozilla/5.0 KioskSatellite/1.0"})
+        await tablet.open()
+        papa = Browser(s, B, {"User-Agent": "Firefox", "X-Remote-User-Name": "papa", "X-Remote-User-Display-Name": "Papa"})
+        await papa.open()
+        await papa.send(type="call", contact="local", endpoint=tab["id"])
+        c = await papa.expect("calling")
+        inc = await tablet.expect("incoming")
+        check(inc["from"] == "Papa" and inc["contact"] == "toulouse", f"tablet rings for a local call: {inc['from']} · {inc['contact']}")
+        await papa.expect("ringing")
+        await tablet.send(type="accept", call=inc["call"])
+        await papa.expect("accepted")
+        await papa.send(type="signal", call=c["call"], data={"sdp": {"type": "offer"}})
+        sig = await tablet.expect("signal")
+        check(sig["data"]["sdp"]["type"] == "offer", "local offer relayed")
+        await tablet.send(type="signal", call=inc["call"], data={"sdp": {"type": "answer"}})
+        sig = await papa.expect("signal")
+        check(sig["data"]["sdp"]["type"] == "answer", "local answer relayed")
+        await tablet.send(type="hangup", call=inc["call"])
+        e = await papa.expect("ended")
+        check(e["reason"] == "hangup", "local hangup propagated")
+        # a screen that also matches the target endpoint never rings for its own call
+        await tablet.send(type="call", contact="local", endpoint="*")
+        await tablet.expect("calling")
+        try:
+            await tablet.expect("incoming", timeout=1.5); rang_self = True
+        except asyncio.TimeoutError:
+            rang_self = False
+        check(not rang_self, "caller's own browser does not ring")
+        await tablet.expect("ended", timeout=15)  # nobody else answers: missed
+
         print("Auth")
         async with s.ws_connect(A_PEER + "/peer") as ws:
             ch = await ws.receive_json()
@@ -196,7 +235,7 @@ async def main():
         print("Restart B → reconnects with stored pairing")
         procs["toulouse"].terminate(); procs["toulouse"].wait()
         await asyncio.sleep(1)
-        _, sa = await api(s, A, "GET", "/api/state")
+        _, sa = await api(s, A, "GET", "/api/state"); sa = remote(sa)
         check(not sa["contacts"][0]["online"], "A sees B offline")
         start("toulouse", 28099, 28100, 29000)
         sa = await wait_online(s, A)
@@ -205,17 +244,17 @@ async def main():
         print("Sharing filter")
         _, ep2 = await api(s, B, "POST", "/api/endpoints", {"name": "Cuisine", "kind": "screen"})
         await asyncio.sleep(1)
-        _, sa = await api(s, A, "GET", "/api/state")
+        _, sa = await api(s, A, "GET", "/api/state"); sa = remote(sa)
         check(len(sa["contacts"][0]["endpoints"]) == 2, "new endpoint pushed to A")
         await api(s, B, "PATCH", f"/api/contacts/{a_id}", {"share": [ep2["id"]]})
         await asyncio.sleep(1)
-        _, sa = await api(s, A, "GET", "/api/state")
+        _, sa = await api(s, A, "GET", "/api/state"); sa = remote(sa)
         check([e["name"] for e in sa["contacts"][0]["endpoints"]] == ["Cuisine"], "share filter applied")
 
         print("Unpair from A")
         st, _ = await api(s, A, "DELETE", f"/api/contacts/{b_id}")
         await asyncio.sleep(1)
-        _, sb = await api(s, B, "GET", "/api/state")
+        _, sb = await api(s, B, "GET", "/api/state"); sb = remote(sb)
         check(st == 200 and sb["contacts"] == [], "B dropped the pairing too")
 
 

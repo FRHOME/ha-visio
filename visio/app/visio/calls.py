@@ -24,6 +24,9 @@ from .store import Store
 
 log = logging.getLogger("visio")
 
+LOCAL = "local"          # pseudo-contact: screens and people of this same instance (intercom)
+LOCAL_IN = ":in"         # suffix of the callee leg of a local call
+
 END_REASONS = {"hangup", "declined", "missed", "busy", "unavailable", "offline", "disconnected", "cancelled"}
 
 
@@ -70,6 +73,39 @@ class CallManager:
         self.peers: PeerManager | None = None
         self.clients: set[Client] = set()
         self.calls: dict[str, Call] = {}
+        self._local_q: asyncio.Queue | None = None
+        self._local_worker: asyncio.Task | None = None
+
+    def contact_name(self, peer_id: str) -> str:
+        if peer_id == LOCAL:
+            return self.peers.my_name if self.peers else ""
+        return (self.store.contact(peer_id) or {}).get("name", "")
+
+    def online(self, peer_id: str) -> bool:
+        return peer_id == LOCAL or bool(self.peers and self.peers.online(peer_id))
+
+    async def send_peer(self, peer_id: str, msg: dict) -> bool:
+        """Send a call message to the other side: a peer instance, or the other leg of a local call."""
+        if peer_id != LOCAL:
+            assert self.peers
+            return await self.peers.send(peer_id, msg)
+        cid = str(msg.get("call", ""))
+        other = cid[: -len(LOCAL_IN)] if cid.endswith(LOCAL_IN) else cid + LOCAL_IN
+        if self._local_q is None:
+            self._local_q = asyncio.Queue()
+            self._local_worker = asyncio.create_task(self._local_loop())
+        await self._local_q.put({**msg, "call": other})
+        return True
+
+    async def _local_loop(self) -> None:
+        # one queue keeps local signalling strictly ordered (offer before candidates)
+        assert self._local_q is not None
+        while True:
+            msg = await self._local_q.get()
+            try:
+                await self.from_peer(LOCAL, msg)
+            except Exception:  # noqa: BLE001
+                log.exception("Local call message failed")
 
     @property
     def ring_duration(self) -> int:
@@ -79,6 +115,11 @@ class CallManager:
     def contacts_view(self) -> list[dict]:
         assert self.peers
         out = []
+        if self.store.endpoints:
+            out.append({
+                "id": LOCAL, "name": self.peers.my_name, "online": True, "error": None, "local": True,
+                "endpoints": [{k: e[k] for k in ("id", "name", "kind", "icon", "ring_all")} for e in self.store.endpoints],
+            })
         for c in self.store.contacts:
             st = self.peers.status(c["id"])
             out.append({
@@ -93,8 +134,8 @@ class CallManager:
             await client.send(msg)
 
     # --- helpers -----------------------------------------------------------------
-    def endpoint_busy(self, ep_id: str) -> bool:
-        if any(c.call_id and ep_id in c.endpoints for c in self.clients):
+    def endpoint_busy(self, ep_id: str, ignore: Client | None = None) -> bool:
+        if any(c.call_id and ep_id in c.endpoints and c is not ignore for c in self.clients):
             return True
         for call in self.calls.values():
             if call.direction == "in" and ep_id in call.targets:
@@ -122,7 +163,7 @@ class CallManager:
             state,
             calls=[
                 {"id": c.id, "direction": c.direction, "state": c.state, "remote": c.remote_name,
-                 "contact": (self.store.contact(c.peer_id) or {}).get("name", "")}
+                 "contact": self.contact_name(c.peer_id)}
                 for c in calls
             ],
         )
@@ -170,18 +211,21 @@ class CallManager:
             await self.end(call, reason, notify_peer=True)
         elif kind == "signal" and call.client is client and call.state == "active":
             assert self.peers
-            await self.peers.send(call.peer_id, {"type": "call.signal", "call": call.id, "data": msg.get("data")})
+            await self.send_peer(call.peer_id, {"type": "call.signal", "call": call.id, "data": msg.get("data")})
 
     async def place_call(self, client: Client, contact_id: str, endpoint: str) -> None:
         assert self.peers
-        contact = self.store.contact(contact_id)
+        if contact_id == LOCAL:
+            contact = {"name": self.peers.my_name, "remote_endpoints": self.contacts_view()[0]["endpoints"] if self.store.endpoints else []}
+        else:
+            contact = self.store.contact(contact_id)
         if client.call_id:
             await client.send({"type": "error", "code": "busy_local"})
             return
         if contact is None:
             await client.send({"type": "error", "code": "unknown_contact"})
             return
-        if not self.peers.online(contact_id):
+        if not self.online(contact_id):
             await client.send({"type": "error", "code": "offline"})
             return
         remote = next((e for e in contact.get("remote_endpoints") or [] if e["id"] == endpoint), None)
@@ -194,7 +238,7 @@ class CallManager:
         )
         self.calls[call.id] = call
         client.call_id = call.id
-        ok = await self.peers.send(contact_id, {
+        ok = await self.send_peer(contact_id, {
             "type": "call.invite", "call": call.id, "endpoint": endpoint,
             "from": {"name": self._caller_label(client), "instance": self.peers.my_name},
         })
@@ -226,7 +270,7 @@ class CallManager:
             if ep_id not in answered and (ep := self.store.endpoint(ep_id)):
                 self.kiosks.release(ep, delay=0)
         call.targets = answered
-        await self.peers.send(call.peer_id, {"type": "call.accept", "call": call.id})
+        await self.send_peer(call.peer_id, {"type": "call.accept", "call": call.id})
         log.info("Call from %s answered", call.remote_name)
         await self.ha.fire_event("ha_visio_answered", {"call_id": call.id, "from": call.remote_name})
         await self.publish()
@@ -262,19 +306,28 @@ class CallManager:
         assert self.peers
         if not call_id or call_id in self.calls:
             return
-        contact = self.store.contact(peer_id) or {"name": "?"}
-        shared = self.store.shared_endpoints(peer_id)
+        caller: Client | None = None
+        if peer_id == LOCAL:
+            contact = {"name": self.peers.my_name}
+            shared = self.store.endpoints
+            origin = self.calls.get(call_id[: -len(LOCAL_IN)]) if call_id.endswith(LOCAL_IN) else None
+            if origin is None:
+                return
+            caller = origin.client
+        else:
+            contact = self.store.contact(peer_id) or {"name": "?"}
+            shared = self.store.shared_endpoints(peer_id)
         wanted = str(msg.get("endpoint", "*"))
         if wanted == "*":
             targets = [e for e in shared if e["ring_all"]]
         else:
             targets = [e for e in shared if e["id"] == wanted]
         if not targets:
-            await self.peers.send(peer_id, {"type": "call.end", "call": call_id, "reason": "unavailable"})
+            await self.send_peer(peer_id, {"type": "call.end", "call": call_id, "reason": "unavailable"})
             return
-        free = [e for e in targets if not self.endpoint_busy(e["id"])]
+        free = [e for e in targets if not self.endpoint_busy(e["id"], ignore=caller)]
         if not free:
-            await self.peers.send(peer_id, {"type": "call.end", "call": call_id, "reason": "busy"})
+            await self.send_peer(peer_id, {"type": "call.end", "call": call_id, "reason": "busy"})
             return
         sender = msg.get("from") if isinstance(msg.get("from"), dict) else {}
         name = str(sender.get("name") or contact["name"])[:60]
@@ -285,10 +338,10 @@ class CallManager:
             self.kiosks.prepare(ep)
         target_set = set(call.targets)
         for client in list(self.clients):
-            if client.endpoints & target_set and not client.call_id:
+            if client.endpoints & target_set and not client.call_id and client is not caller:
                 call.ringing.add(client)
                 await client.send(self._incoming_msg(call))
-        await self.peers.send(peer_id, {"type": "call.ringing", "call": call_id})
+        await self.send_peer(peer_id, {"type": "call.ringing", "call": call_id})
         self._timer(call, self.ring_duration, "missed")
         await self.ha.fire_event("ha_visio_incoming", {
             "call_id": call_id, "from": name, "contact": contact["name"],
@@ -297,8 +350,7 @@ class CallManager:
         await self.publish()
 
     def _incoming_msg(self, call: Call) -> dict:
-        contact = self.store.contact(call.peer_id) or {"name": ""}
-        return {"type": "incoming", "call": call.id, "from": call.remote_name, "contact": contact["name"]}
+        return {"type": "incoming", "call": call.id, "from": call.remote_name, "contact": self.contact_name(call.peer_id)}
 
     async def peer_down(self, peer_id: str) -> None:
         """A peer link dropped: ringing calls cannot complete. Active media keeps flowing."""
@@ -324,11 +376,11 @@ class CallManager:
                     client.call_id = None
                 await client.send(msg)
         if notify_peer and self.peers:
-            await self.peers.send(call.peer_id, {"type": "call.end", "call": call.id, "reason": reason})
+            await self.send_peer(call.peer_id, {"type": "call.end", "call": call.id, "reason": reason})
         for ep_id in call.targets:
             if ep := self.store.endpoint(ep_id):
                 self.kiosks.release(ep)
-        contact = self.store.contact(call.peer_id) or {"name": ""}
+        contact = {"name": self.contact_name(call.peer_id)}
         await self.ha.fire_event("ha_visio_ended", {
             "call_id": call.id, "direction": call.direction, "reason": reason,
             "remote": call.remote_name, "contact": contact["name"],

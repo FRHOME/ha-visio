@@ -37,7 +37,7 @@ Per contact you can choose **what it may call here** (everything by default).
 
 ### 3. Call
 
-Open **Visio**: each contact shows its screens and people. Tap one, or **Everyone** to ring every screen/person marked *Rings when a contact calls “Everyone”*. The first to answer takes the call; the others stop ringing.
+Open **Visio**: each contact shows its screens and people. This Home Assistant itself comes first (marked *here*): call a screen or a person of the same home, like an intercom. Tap one, or **Everyone** to ring every screen/person marked *Rings when a contact calls “Everyone”*. The first to answer takes the call; the others stop ringing.
 
 ## On your dashboards
 
