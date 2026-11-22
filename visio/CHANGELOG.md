@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Intercom: call the screens and people of the same Home Assistant (shown first, marked "here"). The caller's own browser never rings.
+- Mic and camera buttons are greyed out when the device has none, instead of looking muted.
+
 ## 0.3.0
 
 Dashboard integration.
