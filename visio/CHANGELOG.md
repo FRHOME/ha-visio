@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- In the list of its own Home Assistant, a device no longer shows the screen or person it is itself (a wall screen does not see itself, a person does not see themselves).
+
 ## 0.3.1
 
 - Intercom: call the screens and people of the same Home Assistant (shown first, marked "here"). The caller's own browser never rings.
