@@ -12,7 +12,7 @@
 if (!window.__haVisio) {
 window.__haVisio = true;
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 const SLUG = new URL(import.meta.url).searchParams.get('slug') || '';
 const SENSOR = 'sensor.ha_visio';
 
@@ -292,6 +292,7 @@ class VisioClient extends EventTarget {
     const mine = this.call && this.call.id === m.call;
     switch (m.type) {
       case 'welcome': case 'directory':
+        if (m.type === 'welcome' && Array.isArray(m.endpoints)) this.me = { ...(this.me || {}), endpoints: m.endpoints };
         this.contacts = m.contacts || []; this.emit(); break;
       case 'calling':
         if (this.orphan) { this.orphan = false; this.send({ type: 'hangup', call: m.call }); break; }
@@ -535,7 +536,9 @@ class HaVisioCard extends HTMLElement {
     else if (client.status !== 'ready' && !contacts.length) body = `<div class="msg">${esc(t('connecting'))}</div>`;
     else if (!contacts.length) body = `<div class="msg">${esc(t('noContacts'))}</div>`;
     else body = contacts.map((c) => {
-      let eps = c.endpoints || [];
+      // on this same Home Assistant, a device never lists itself
+      const mine = new Set(c.local ? (client.me?.endpoints || []) : []);
+      let eps = (c.endpoints || []).filter((e) => !mine.has(e.id));
       if (Array.isArray(cfg.endpoints) && cfg.endpoints.length) {
         const want = cfg.endpoints.map((s) => String(s).toLowerCase());
         eps = eps.filter((e) => want.includes(e.name.toLowerCase()));

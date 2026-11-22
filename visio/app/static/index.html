@@ -274,7 +274,8 @@
       return;
     }
     for (const c of contacts) {
-      const eps = c.endpoints || [];
+      const mine = new Set(c.local ? (S?.me?.endpoints || []) : []);
+      const eps = (c.endpoints || []).filter(e => !mine.has(e.id));
       const anyAll = eps.some(e => e.ring_all);
       const targets = [];
       if (eps.length > 1 && anyAll) targets.push(h('button', { class: 'target all', disabled: !c.online, on: { click: () => startCall(c, '*', c.name) } }, h('span', { text: '📞' }), h('span', { text: t('callEveryone') })));

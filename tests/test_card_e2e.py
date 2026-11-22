@@ -52,6 +52,9 @@ async def main():
         await pa.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
         await pb.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
         await pa.screenshot(path=f"{SHOTS}/c1_card_paris.png")
+        tb = await pb.locator("ha-visio-card button").all_inner_texts()
+        print("Toulouse tablet card buttons:", tb)
+        assert "Tablette" not in [x.strip() for x in tb], "the tablet must not list itself"
         print("Paris card buttons:", await pa.locator("ha-visio-card button").all_inner_texts())
 
         print("Call Paris → Toulouse tablet")
