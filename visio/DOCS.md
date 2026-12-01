@@ -73,6 +73,19 @@ For a screen, open **Kiosk control** to let HA Visio wake it up on an incoming c
 
 Wall screens with kiosk control get the calling page but not the settings.
 
+## Phones (iOS calls)
+
+With the `phone_calls` option on (default), the add-on also installs a small **HA Visio** integration. Each contact becomes a camera entity (`camera.ha_visio_<contact>`), and incoming calls can ring your phones like a real phone call: CallKit on iPhone, with the caller's video and two-way audio once you answer.
+
+1. Update the add-on, then restart Home Assistant when the notification asks for it. The integration then adds itself (**Settings → Devices & services → HA Visio**).
+2. Open **HA Visio → Configure**: pick the phones to ring (their `notify.mobile_app_…` services) and, optionally, which of your screens or people a call must target to ring them.
+3. In the companion app, turn on incoming calls (**Settings → Notifications → Incoming calls**). This needs an app version with the `incoming_call` notification support.
+4. For the phone's microphone to reach the caller, enable **Settings → System → Labs → Two-way audio**. Without it, the phone can see and hear the caller but cannot talk.
+
+When a phone answers, the other screens stop ringing; when a screen answers, the phones stop ringing. Declining or hanging up on the phone ends the call for the caller too.
+
+The phone receives the caller's camera and microphone directly from the caller's browser, like a screen does. It goes through your own Home Assistant only for signalling.
+
 ## Network
 
 - Each add-on listens on port **8100** (peer link). It must be reachable from the other instance: same LAN, VPN, or UniFi Site Magic. The two sites must use different IP ranges.
@@ -83,6 +96,7 @@ Wall screens with kiosk control get the calling page but not the settings.
 
 - Pairing secret created by the add-on, stored only in `/data/visio.json` (included in add-on backups), and shown once inside the invitation code.
 - Mutual challenge–response authentication on every peer connection; every frame is signed and sequence-numbered (no tampering, no replay). Frames are not encrypted: run the peer link inside your LAN/VPN, not on the open Internet.
+- The integration talks to the add-on with a random token written to `/config/custom_components/ha_visio/addon.json` (readable only by Home Assistant).
 - A peer can only reach the screens and people you share with it, and only through calls you answer.
 
 ## Automations
@@ -90,9 +104,9 @@ Wall screens with kiosk control get the calling page but not the settings.
 | | |
 |---|---|
 | `sensor.ha_visio` | `idle`, `calling`, `ringing` or `active`; attribute `calls` lists the current calls; `ingress_entry` is used by the dashboard module. |
-| Event `ha_visio_incoming` | `call_id`, `from`, `contact`, `endpoints`, `endpoint_ids` — e.g. raise the tablet volume, send a notification. |
-| Event `ha_visio_answered` | `call_id`, `from`. |
-| Event `ha_visio_ended` | `call_id`, `direction`, `reason` (`hangup`, `declined`, `missed`, `busy`, `unavailable`, `offline`, `disconnected`, `cancelled`), `remote`, `contact`, `duration`. |
+| Event `ha_visio_incoming` | `call_id`, `from`, `contact`, `contact_id`, `endpoints`, `endpoint_ids`, `ring_duration` — e.g. raise the tablet volume, send a notification. |
+| Event `ha_visio_answered` | `call_id`, `from`, `contact_id`, `phone` (`true` when a phone answered). |
+| Event `ha_visio_ended` | `call_id`, `direction`, `reason` (`hangup`, `declined`, `missed`, `busy`, `unavailable`, `offline`, `disconnected`, `cancelled`), `remote`, `contact`, `contact_id`, `duration`. |
 
 ## Options
 
@@ -105,3 +119,4 @@ Wall screens with kiosk control get the calling page but not the settings.
 | `turn_username` / `turn_password` | empty | Only for a `turn:` server. |
 | `log_level` | `info` | |
 | `install_card` | `true` | Install the dashboard module (banner + card). |
+| `phone_calls` | `true` | Install the HA Visio integration so calls can ring phones (see *Phones*). |

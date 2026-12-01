@@ -3,6 +3,11 @@
 The server only relays signalling: browser ⇄ this add-on ⇄ peer add-on ⇄ browser.
 Audio and video flow directly between the two browsers (WebRTC).
 
+A call can also be answered by a phone, through the HA Visio integration and the Home Assistant
+companion app (`PhoneClient`): the phone answers like a camera stream, with one WebRTC connection per
+direction, each named by a session id. The caller's browser then answers the phone's offers instead
+of making its own (`call.accept` with `phone`), and the media still flow directly between the two.
+
 States of a call: ringing → active → (removed). The callee side owns the ring
 timeout; the caller side keeps a safety timeout in case the peer never answers.
 """
@@ -14,6 +19,7 @@ import logging
 import time
 import uuid
 from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable
 
 from aiohttp import web
 
@@ -50,6 +56,22 @@ class Client:
 
 
 @dataclass(eq=False)
+class PhoneClient(Client):
+    """A phone that answered through the HA Visio integration (the HA companion app's CallKit call).
+
+    It has no browser WebSocket: what the call manager sends to it goes to the integration, and the
+    WebRTC connections the phone opened are listed in `sessions`.
+    """
+
+    relay: Callable[[dict], Awaitable[None]] | None = None
+    sessions: set[str] = field(default_factory=set)
+
+    async def send(self, msg: dict) -> None:
+        if self.relay is not None:
+            await self.relay({**msg, "sessions": sorted(self.sessions)})
+
+
+@dataclass(eq=False)
 class Call:
     id: str
     peer_id: str
@@ -75,6 +97,8 @@ class CallManager:
         self.calls: dict[str, Call] = {}
         self._local_q: asyncio.Queue | None = None
         self._local_worker: asyncio.Task | None = None
+        # Where messages for a phone go: the HA Visio integration link, once it is connected.
+        self.phone_relay: Callable[[dict], Awaitable[None]] | None = None
 
     def contact_name(self, peer_id: str) -> str:
         if peer_id == LOCAL:
@@ -250,7 +274,7 @@ class CallManager:
         self._timer(call, self.ring_duration + 15, "missed")
         await self.publish()
 
-    async def accept(self, call: Call, client: Client) -> None:
+    async def accept(self, call: Call, client: Client, phone: bool = False) -> None:
         assert self.peers
         if call.direction != "in" or call.state != "ringing" or client not in call.ringing or client.call_id:
             await client.send({"type": "ended", "call": call.id, "reason": "cancelled"})
@@ -270,9 +294,15 @@ class CallManager:
             if ep_id not in answered and (ep := self.store.endpoint(ep_id)):
                 self.kiosks.release(ep, delay=0)
         call.targets = answered
-        await self.send_peer(call.peer_id, {"type": "call.accept", "call": call.id})
-        log.info("Call from %s answered", call.remote_name)
-        await self.ha.fire_event("ha_visio_answered", {"call_id": call.id, "from": call.remote_name})
+        accept: dict[str, Any] = {"type": "call.accept", "call": call.id}
+        if phone:
+            # The phone makes the offers: the caller's browser waits for them instead of offering.
+            accept["phone"] = True
+        await self.send_peer(call.peer_id, accept)
+        log.info("Call from %s answered%s", call.remote_name, " on a phone" if phone else "")
+        await self.ha.fire_event("ha_visio_answered", {
+            "call_id": call.id, "from": call.remote_name, "contact_id": call.peer_id, "phone": phone,
+        })
         await self.publish()
 
     # --- peer side ------------------------------------------------------------------
@@ -294,7 +324,7 @@ class CallManager:
             if call.timer:
                 call.timer.cancel()
             if call.client:
-                await call.client.send({"type": "accepted", "call": call.id})
+                await call.client.send({"type": "accepted", "call": call.id, "phone": bool(msg.get("phone"))})
             await self.publish()
         elif kind == "call.signal" and call.state == "active" and call.client:
             await call.client.send({"type": "signal", "call": call.id, "data": msg.get("data")})
@@ -344,8 +374,9 @@ class CallManager:
         await self.send_peer(peer_id, {"type": "call.ringing", "call": call_id})
         self._timer(call, self.ring_duration, "missed")
         await self.ha.fire_event("ha_visio_incoming", {
-            "call_id": call_id, "from": name, "contact": contact["name"],
+            "call_id": call_id, "from": name, "contact": contact["name"], "contact_id": peer_id,
             "endpoints": [e["name"] for e in free], "endpoint_ids": call.targets,
+            "ring_duration": self.ring_duration,
         })
         await self.publish()
 
@@ -383,7 +414,70 @@ class CallManager:
         contact = {"name": self.contact_name(call.peer_id)}
         await self.ha.fire_event("ha_visio_ended", {
             "call_id": call.id, "direction": call.direction, "reason": reason,
-            "remote": call.remote_name, "contact": contact["name"],
+            "remote": call.remote_name, "contact": contact["name"], "contact_id": call.peer_id,
             "duration": int(time.time() - call.answered) if call.answered else 0,
         })
         await self.publish()
+
+    # --- phone side (HA Visio integration) -----------------------------------------------
+    def _phone_call(self, session: str) -> tuple[Call, PhoneClient] | None:
+        for call in self.calls.values():
+            if isinstance(call.client, PhoneClient) and session in call.client.sessions:
+                return call, call.client
+        return None
+
+    async def phone_offer(self, contact_id: str, session: str, sdp: str) -> str | None:
+        """A phone answering the call from `contact_id` sends the offer of one of its connections.
+
+        The first offer answers the ringing call; the next ones (the phone's microphone) join it.
+        Returns why it was refused, or None.
+        """
+        if not session or not sdp or contact_id == LOCAL:
+            return "invalid"
+        incoming = [c for c in self.calls.values() if c.peer_id == contact_id and c.direction == "in"]
+        call = next((c for c in incoming if isinstance(c.client, PhoneClient)), None)
+        if call is None:
+            call = next((c for c in incoming if c.state == "ringing"), None)
+            if call is None:
+                return "no_call"
+            phone = PhoneClient(ws=None, user_id="", display="Phone", endpoints=set(call.targets), relay=self.phone_relay)
+            call.ringing.add(phone)
+            await self.accept(call, phone, phone=True)
+            if call.client is not phone:
+                return "taken"
+        assert isinstance(call.client, PhoneClient)
+        call.client.sessions.add(session)
+        await self.send_peer(call.peer_id, {
+            "type": "call.signal", "call": call.id,
+            "data": {"session": session, "sdp": {"type": "offer", "sdp": sdp}},
+        })
+        return None
+
+    async def phone_candidate(self, session: str, candidate: dict) -> None:
+        found = self._phone_call(session)
+        if found is None or not isinstance(candidate, dict):
+            return
+        call, _ = found
+        await self.send_peer(call.peer_id, {
+            "type": "call.signal", "call": call.id, "data": {"session": session, "ice": candidate},
+        })
+
+    async def phone_close(self, session: str) -> None:
+        """The phone closed one of its connections; the call ends with the last one."""
+        found = self._phone_call(session)
+        if found is None:
+            return
+        call, phone = found
+        phone.sessions.discard(session)
+        if not phone.sessions and call.state == "active":
+            await self.end(call, "hangup", notify_peer=True)
+
+    async def phone_end(self, call_id: str, reason: str) -> None:
+        """The phone declined a ringing call, or hung up an answered one."""
+        call = self.calls.get(call_id)
+        if call is None or call.direction != "in":
+            return
+        if call.state == "ringing" and reason == "declined":
+            await self.end(call, "declined", notify_peer=True)
+        elif call.state == "active" and isinstance(call.client, PhoneClient) and reason == "hangup":
+            await self.end(call, "hangup", notify_peer=True)

@@ -12,6 +12,7 @@ Video calls between Home Assistant instances, on any screen that shows Home Assi
 - Incoming calls ring on every dashboard with a phone-like banner (Answer / Decline) that never takes over the screen; the call window can shrink to a floating thumbnail.
 - Kiosk screens are woken up, the call page opens, the screensaver is paused, then everything goes back to the dashboard.
 - Calls in both directions; presence; per-contact sharing.
+- Incoming calls can also ring your iPhone like a real call (CallKit), with video and two-way audio, through the bundled HA Visio integration.
 - `sensor.ha_visio` and `ha_visio_*` events for automations.
 
 ## Installation

@@ -12,6 +12,7 @@ from .calls import CallManager
 from .card import install_card
 from .config import DATA_DIR, INGRESS_PORT, PEER_PORT, VERSION, load_options
 from .ha import HomeAssistant
+from .integration import IntegrationLink, watch as watch_integration
 from .kiosk import Kiosks
 from .peers import PeerManager
 from .store import Store
@@ -54,14 +55,17 @@ def make_app() -> web.Application:
     ha = HomeAssistant()
     calls = CallManager(store, opts, ha, Kiosks(ha))
 
+    integration = IntegrationLink(store, calls, ha)
+
     async def on_status(peer_id: str) -> None:
         await calls.peer_down(peer_id)
         await calls.push_directory()
+        await integration.push_contacts()
 
     peers = PeerManager(store, opts, on_message=calls.from_peer, on_status=on_status, port=PEER_PORT)
     calls.peers = peers
 
-    app = IngressApp(store, opts, ha, peers, calls).build()
+    app = IngressApp(store, opts, ha, peers, calls, integration).build()
 
     async def startup(_app: web.Application) -> None:
         log.info("HA Visio %s — instance %s (%s…)", VERSION, peers.my_name, store.instance_id[:8])
@@ -70,6 +74,8 @@ def make_app() -> web.Application:
         await calls.publish()
         if opts.get("install_card", True):
             asyncio.create_task(install_card(ha))
+        if opts.get("phone_calls", True):
+            _app["integration"] = asyncio.create_task(watch_integration(ha, store))
         _app["republish"] = asyncio.create_task(republish())
 
     async def republish() -> None:
@@ -79,8 +85,9 @@ def make_app() -> web.Application:
             await calls.publish()
 
     async def cleanup(_app: web.Application) -> None:
-        if "republish" in _app:
-            _app["republish"].cancel()
+        for key in ("republish", "integration"):
+            if key in _app:
+                _app[key].cancel()
         await peers.stop()
         await ha.stop()
 

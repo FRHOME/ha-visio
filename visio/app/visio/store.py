@@ -91,6 +91,7 @@ class Store:
         self.data.setdefault("instance_id", new_id())
         self.data.setdefault("endpoints", [])
         self.data.setdefault("contacts", [])
+        self.data.setdefault("integration_token", new_secret())
         self.save()
 
     def save(self) -> None:
@@ -104,6 +105,11 @@ class Store:
     @property
     def instance_id(self) -> str:
         return self.data["instance_id"]
+
+    @property
+    def integration_token(self) -> str:
+        """Secret the HA Visio integration (in Home Assistant Core) presents to this add-on."""
+        return self.data["integration_token"]
 
     # --- endpoints ---------------------------------------------------------
     @property

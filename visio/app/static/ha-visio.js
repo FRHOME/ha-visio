@@ -12,7 +12,7 @@
 if (!window.__haVisio) {
 window.__haVisio = true;
 
-const VERSION = '0.3.2';
+const VERSION = '0.4.0';
 const SLUG = new URL(import.meta.url).searchParams.get('slug') || '';
 const SENSOR = 'sensor.ha_visio';
 
@@ -68,6 +68,59 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initial = (s) => (String(s || '?').trim()[0] || '?').toUpperCase();
 
+// ---------------------------------------------------------------- phone answering
+// A call answered on a phone, through the Home Assistant app and the HA Visio integration. The phone
+// opens one WebRTC connection per direction, as it does for any camera, and makes the offers itself:
+// one to receive our camera and microphone, one to send its own microphone. Each signal names its
+// connection (session); every offer is answered here, sending what the phone asks to receive.
+class PhoneSessions {
+  constructor(ice, local, onSignal, onTrack, onFailed) {
+    Object.assign(this, { ice, local, onSignal, onTrack, onFailed });
+    this.pcs = new Map(); this.pending = new Map();
+  }
+  async signal(d) {
+    const id = String(d.session);
+    if (d.sdp && d.sdp.type === 'offer') {
+      if (this.pcs.has(id)) return;
+      const pc = new RTCPeerConnection({ iceServers: this.ice });
+      this.pcs.set(id, pc);
+      pc.onicecandidate = (e) => { if (e.candidate) this.onSignal({ session: id, ice: e.candidate }); };
+      pc.ontrack = (e) => this.onTrack(e.track);
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && this.pcs.get(id) === pc) this.onFailed(); };
+      await pc.setRemoteDescription(d.sdp);
+      const dirs = offerDirections(d.sdp.sdp || '');
+      for (const tr of pc.getTransceivers()) {
+        const dir = dirs.get(tr.mid) || 'sendrecv';
+        const kind = tr.receiver.track.kind;
+        const wanted = dir === 'recvonly' || dir === 'sendrecv';
+        const track = wanted ? this.local.getTracks().find((t) => t.kind === kind) : null;
+        const receive = dir === 'sendonly' || dir === 'sendrecv';
+        if (track) { await tr.sender.replaceTrack(track); if (tr.sender.setStreams) tr.sender.setStreams(this.local); }
+        tr.direction = track ? (receive ? 'sendrecv' : 'sendonly') : (receive ? 'recvonly' : 'inactive');
+      }
+      await pc.setLocalDescription(await pc.createAnswer());
+      this.onSignal({ session: id, sdp: pc.localDescription });
+      for (const c of this.pending.get(id) || []) await pc.addIceCandidate(c).catch(() => {});
+      this.pending.delete(id);
+    } else if (d.ice) {
+      const pc = this.pcs.get(id);
+      if (pc && pc.remoteDescription) await pc.addIceCandidate(d.ice).catch(() => {});
+      else { if (!this.pending.has(id)) this.pending.set(id, []); this.pending.get(id).push(d.ice); }
+    }
+  }
+  close() { for (const pc of this.pcs.values()) pc.close(); this.pcs.clear(); this.pending.clear(); }
+}
+// Direction of each m-line of an offer, by mid ("recvonly": the other side wants to receive it).
+function offerDirections(sdp) {
+  const out = new Map();
+  for (const section of sdp.split(/\r?\nm=/).slice(1)) {
+    const mid = (section.match(/\r?\na=mid:(\S+)/) || [])[1];
+    const dir = (section.match(/\r?\na=(sendrecv|sendonly|recvonly|inactive)\b/) || [])[1] || 'sendrecv';
+    if (mid !== undefined) out.set(mid, dir);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- call client (one per page)
 class VisioClient extends EventTarget {
   constructor() {
@@ -82,6 +135,7 @@ class VisioClient extends EventTarget {
     this.mini = false;
     this.local = null; this.remote = null;
     this.pc = null; this.pendingIce = []; this.orphan = false;
+    this.phone = null;             // PhoneSessions, when the callee answered on a phone
     this.retry = 0; this.connecting = false;
   }
 
@@ -280,6 +334,7 @@ class VisioClient extends EventTarget {
     const c = this.call;
     this.unring();
     if (this.pc) { this.pc.close(); this.pc = null; }
+    if (this.phone) { this.phone.close(); this.phone = null; }
     this.pendingIce = []; this.unstable = false;
     this.stopMedia();
     this.call = null; this.mini = false;
@@ -312,11 +367,25 @@ class VisioClient extends EventTarget {
         break;
       case 'accepted':
         if (!mine) break;
+        if (m.phone) {
+          // Answered on a phone: it sends the offers, one per direction.
+          this.active();
+          const call = this.call;
+          this.phone = new PhoneSessions(this.ice, this.local,
+            (data) => { if (this.call === call) this.send({ type: 'signal', call: call.id, data }); },
+            (track) => { if (!this.remote) this.remote = new MediaStream(); this.remote.addTrack(track); this.emit(); },
+            () => { if (this.call === call) this.hangup(); });
+          break;
+        }
         this.active(); this.makePc(true);
         await this.pc.setLocalDescription(await this.pc.createOffer());
         this.send({ type: 'signal', call: this.call.id, data: { sdp: this.pc.localDescription } });
         break;
-      case 'signal': if (mine) await this.onSignal(m.data || {}); break;
+      case 'signal':
+        if (!mine) break;
+        if (m.data && m.data.session !== undefined) { if (this.phone) await this.phone.signal(m.data); }
+        else await this.onSignal(m.data || {});
+        break;
       case 'taken': if (mine) this.finish('taken'); break;
       case 'ended': if (mine) this.finish(m.reason); break;
     }

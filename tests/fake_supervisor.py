@@ -1,5 +1,5 @@
 """Fake Supervisor: records service calls/events/states, answers states as 'on'."""
-import json, sys
+import json, os, sys
 from aiohttp import web
 LOG = sys.argv[2]
 async def rec(request):
@@ -10,7 +10,7 @@ async def rec(request):
 async def state(request):
     return web.json_response({"state": "on"})
 async def info(request):
-    return web.json_response({"data": {"slug": "test_visio", "ingress_entry": "/api/hassio_ingress/TOKEN"}})
+    return web.json_response({"data": {"slug": "test_visio", "ingress_entry": "/api/hassio_ingress/TOKEN", "hostname": "127.0.0.1"}})
 async def net(request):
     return web.json_response({"data": {"interfaces": [{"enabled": True, "connected": True, "ipv4": {"address": ["192.168.10.5/24"]}}]}})
 RESOURCES = []
@@ -24,6 +24,12 @@ async def core_ws(request):
         if cmd["type"] == "lovelace/resources": res = RESOURCES
         elif cmd["type"] == "lovelace/resources/create":
             res = {"id": str(len(RESOURCES) + 1), "type": cmd["res_type"], "url": cmd["url"]}; RESOURCES.append(res)
+        elif cmd["type"] == "manifest/get":
+            # FAKE_INTEGRATION_VERSION: the HA Visio integration Core has loaded, if any
+            version = os.environ.get("FAKE_INTEGRATION_VERSION")
+            res = {"domain": cmd["integration"], "version": version} if version else None
+        elif cmd["type"] == "config_entries/get":
+            res = []
         elif cmd["type"] == "lovelace/resources/update":
             for r in RESOURCES:
                 if r["id"] == cmd["resource_id"]: r["url"] = cmd["url"]; res = r

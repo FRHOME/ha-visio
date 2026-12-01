@@ -1,0 +1,24 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "HA Visio est déjà configuré.",
+      "no_addon": "Installez et démarrez d'abord le module complémentaire HA Visio : il configure cette intégration."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Téléphones",
+        "description": "Les appels de vos contacts font sonner ces téléphones comme un appel téléphonique, via l'app Home Assistant. En décrochant, l'appel passe sur le téléphone (écran verrouillé, CarPlay, écouteurs, Apple Watch).",
+        "data": {
+          "phones": "Téléphones à faire sonner",
+          "endpoints": "Seulement pour ces écrans et personnes de cette maison"
+        },
+        "data_description": {
+          "phones": "Services de notification de l'app Home Assistant (notify.mobile_app_…).",
+          "endpoints": "Laisser vide pour faire sonner les téléphones à chaque appel."
+        }
+      }
+    }
+  }
+}

@@ -259,6 +259,58 @@
   let ws, retry = 0;
   let call = null;         // { id, dir: 'out'|'in', label }
   let pc, localStream, pendingIce = [], ringCtx, ringTimer, clock, t0;
+  let phone = null;   // PhoneSessions, when the callee answered on a phone
+  // A call answered on a phone, through the Home Assistant app and the HA Visio integration. The phone
+  // opens one WebRTC connection per direction, as it does for any camera, and makes the offers itself:
+  // one to receive our camera and microphone, one to send its own microphone. Each signal names its
+  // connection (session); every offer is answered here, sending what the phone asks to receive.
+  class PhoneSessions {
+    constructor(ice, local, onSignal, onTrack, onFailed) {
+      Object.assign(this, { ice, local, onSignal, onTrack, onFailed });
+      this.pcs = new Map(); this.pending = new Map();
+    }
+    async signal(d) {
+      const id = String(d.session);
+      if (d.sdp && d.sdp.type === 'offer') {
+        if (this.pcs.has(id)) return;
+        const pc = new RTCPeerConnection({ iceServers: this.ice });
+        this.pcs.set(id, pc);
+        pc.onicecandidate = (e) => { if (e.candidate) this.onSignal({ session: id, ice: e.candidate }); };
+        pc.ontrack = (e) => this.onTrack(e.track);
+        pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && this.pcs.get(id) === pc) this.onFailed(); };
+        await pc.setRemoteDescription(d.sdp);
+        const dirs = offerDirections(d.sdp.sdp || '');
+        for (const tr of pc.getTransceivers()) {
+          const dir = dirs.get(tr.mid) || 'sendrecv';
+          const kind = tr.receiver.track.kind;
+          const wanted = dir === 'recvonly' || dir === 'sendrecv';
+          const track = wanted ? this.local.getTracks().find((t) => t.kind === kind) : null;
+          const receive = dir === 'sendonly' || dir === 'sendrecv';
+          if (track) { await tr.sender.replaceTrack(track); if (tr.sender.setStreams) tr.sender.setStreams(this.local); }
+          tr.direction = track ? (receive ? 'sendrecv' : 'sendonly') : (receive ? 'recvonly' : 'inactive');
+        }
+        await pc.setLocalDescription(await pc.createAnswer());
+        this.onSignal({ session: id, sdp: pc.localDescription });
+        for (const c of this.pending.get(id) || []) await pc.addIceCandidate(c).catch(() => {});
+        this.pending.delete(id);
+      } else if (d.ice) {
+        const pc = this.pcs.get(id);
+        if (pc && pc.remoteDescription) await pc.addIceCandidate(d.ice).catch(() => {});
+        else { if (!this.pending.has(id)) this.pending.set(id, []); this.pending.get(id).push(d.ice); }
+      }
+    }
+    close() { for (const pc of this.pcs.values()) pc.close(); this.pcs.clear(); this.pending.clear(); }
+  }
+  // Direction of each m-line of an offer, by mid ("recvonly": the other side wants to receive it).
+  function offerDirections(sdp) {
+    const out = new Map();
+    for (const section of sdp.split(/\r?\nm=/).slice(1)) {
+      const mid = (section.match(/\r?\na=mid:(\S+)/) || [])[1];
+      const dir = (section.match(/\r?\na=(sendrecv|sendonly|recvonly|inactive)\b/) || [])[1] || 'sendrecv';
+      if (mid !== undefined) out.set(mid, dir);
+    }
+    return out;
+  }
 
   // ---------- views ----------
   function show(id) {
@@ -526,7 +578,7 @@
   }
   function cleanup() {
     ringStop(); clearInterval(clock);
-    if (pc) { pc.close(); pc = null; } pendingIce = []; stopMedia();
+    if (pc) { pc.close(); pc = null; } if (phone) { phone.close(); phone = null; } pendingIce = []; stopMedia();
     $('btnMic').classList.remove('off'); $('btnCam').classList.remove('off'); $('net').textContent = '';
   }
   const REASON = { hangup: 'endHangup', declined: 'endDeclined', missed: 'endMissed', busy: 'endBusy', unavailable: 'endUnavailable',
@@ -591,11 +643,25 @@
         break;
       case 'accepted':
         if (!mine(m)) break;
+        if (m.phone) {
+          // Answered on a phone: it sends the offers, one per direction.
+          enterCall();
+          const current = call;
+          phone = new PhoneSessions(S.ice, localStream,
+            (data) => { if (call === current) send({ type: 'signal', call: current.id, data }); },
+            (track) => { const v = $('remote'); if (!v.srcObject) v.srcObject = new MediaStream(); v.srcObject.addTrack(track); v.play().catch(() => {}); },
+            () => { if (call === current) hangup(); });
+          break;
+        }
         enterCall(); makePc(true);
         await pc.setLocalDescription(await pc.createOffer());
         send({ type: 'signal', call: call.id, data: { sdp: pc.localDescription } });
         break;
-      case 'signal': if (mine(m)) await onSignal(m.data || {}); break;
+      case 'signal':
+        if (!mine(m)) break;
+        if (m.data && m.data.session !== undefined) { if (phone) await phone.signal(m.data); }
+        else await onSignal(m.data || {});
+        break;
       case 'taken': if (mine(m)) finished('taken'); break;
       case 'ended': if (mine(m)) finished(m.reason); break;
     }

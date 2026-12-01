@@ -10,6 +10,7 @@ import aiohttp
 from aiohttp import web
 
 from .calls import CallManager, Client
+from .integration import PATH as INTEGRATION_PATH, IntegrationLink
 from .config import DEV_MODE, INGRESS_IP, PEER_PORT, STATIC_DIR, VERSION, ice_servers
 from .ha import HomeAssistant
 from .peers import PeerManager
@@ -46,20 +47,28 @@ def is_kiosk(store: Store, endpoints: set[str]) -> bool:
 
 @web.middleware
 async def only_ingress(request: web.Request, handler):
+    # The HA Visio integration reaches its own path from Core, with a secret instead of ingress.
+    if request.path == INTEGRATION_PATH:
+        return await handler(request)
     if not DEV_MODE and request.remote != INGRESS_IP:
         return web.Response(status=403, text="Only reachable through Home Assistant")
     return await handler(request)
 
 
 class IngressApp:
-    def __init__(self, store: Store, opts: dict, ha: HomeAssistant, peers: PeerManager, calls: CallManager) -> None:
+    def __init__(
+        self, store: Store, opts: dict, ha: HomeAssistant, peers: PeerManager, calls: CallManager,
+        integration: IntegrationLink,
+    ) -> None:
         self.store, self.opts, self.ha, self.peers, self.calls = store, opts, ha, peers, calls
+        self.integration = integration
 
     def build(self) -> web.Application:
         app = web.Application(middlewares=[only_ingress])
         r = app.router
         r.add_get("/", self.index)
         r.add_get("/ws", self.websocket)
+        r.add_get(INTEGRATION_PATH, self.integration.websocket)
         r.add_get("/api/state", self.state)
         r.add_post("/api/endpoints", self.save_endpoint)
         r.add_delete("/api/endpoints/{id}", self.delete_endpoint)

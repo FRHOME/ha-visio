@@ -21,6 +21,7 @@ class HomeAssistant:
         self.session: aiohttp.ClientSession | None = None
         self.slug: str | None = None
         self.ingress_entry: str | None = None
+        self.hostname: str | None = None
 
     async def start(self) -> None:
         if not SUPERVISOR_TOKEN:
@@ -68,6 +69,7 @@ class HomeAssistant:
             info = data.get("data", {})
             self.slug = info.get("slug")
             self.ingress_entry = info.get("ingress_entry")
+            self.hostname = info.get("hostname")
             log.info("Add-on slug: %s", self.slug)
 
     async def host_ips(self) -> list[str]:
@@ -80,6 +82,10 @@ class HomeAssistant:
             for addr in (iface.get("ipv4") or {}).get("address", []) or []:
                 ips.append(addr.split("/")[0])
         return ips
+
+    async def post_core(self, path: str, body: dict) -> bool:
+        """POST to the Core REST API (path starting with /api/)."""
+        return await self._post(f"/core{path}", body)
 
     async def call_service(self, service: str, data: dict | None = None) -> bool:
         if not service or "." not in service:

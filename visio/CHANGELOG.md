@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+Answer on a phone, like a phone call.
+
+- New HA Visio integration, installed and set up by the add-on (option `phone_calls`, on by default; Home Assistant asks for one restart). Each contact becomes a camera with two-way audio, `camera.ha_visio_<contact>`, whose stream is the call with that contact.
+- Calls ring the phones chosen in the integration's options with an `incoming_call` notification: the Home Assistant iOS app rings it as a phone call and, once answered, carries the caller's audio and video in the phone's call (lock screen, CarPlay, headphones, Apple Watch). Decline and Hang up on the phone end the call; the phones stop ringing when a screen answers or the caller hangs up.
+- The caller's screen answers the phone's offers (one connection per direction) instead of making its own; media still flow directly between the two.
+- `ha_visio_incoming`, `ha_visio_answered` and `ha_visio_ended` carry `contact_id`; `ha_visio_incoming` carries `ring_duration`, `ha_visio_answered` carries `phone`.
+- Needs the same version on both Home Assistant instances.
+
 ## 0.3.2
 
 - In the list of its own Home Assistant, a device no longer shows the screen or person it is itself (a wall screen does not see itself, a person does not see themselves).

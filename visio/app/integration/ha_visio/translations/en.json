@@ -1,0 +1,24 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "HA Visio is already set up.",
+      "no_addon": "Install and start the HA Visio add-on first: it sets this integration up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Phones",
+        "description": "Calls from your contacts ring these phones like a phone call, through the Home Assistant app. Answering carries the call on the phone (lock screen, CarPlay, headphones, Apple Watch).",
+        "data": {
+          "phones": "Phones to ring",
+          "endpoints": "Only for these screens and people of this home"
+        },
+        "data_description": {
+          "phones": "Notification services of the Home Assistant app (notify.mobile_app_…).",
+          "endpoints": "Leave empty to ring the phones for every call."
+        }
+      }
+    }
+  }
+}
