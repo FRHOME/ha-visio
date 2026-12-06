@@ -176,7 +176,7 @@
       errOffline: 'This Home Assistant is not reachable', errUnavailable: 'Not available', errUnknownContact: 'Unknown contact',
       instanceHint: 'The name and network options are in the add-on Configuration tab.',
       endpoints: 'Screens & people here', endpointsHint: 'What other Home Assistants can call on this one.',
-      addEndpoint: '+ Add a screen or a person', noEndpoints: 'Nothing yet: other Home Assistants cannot call you.',
+      addEndpoint: '+ Add a screen, a person or a phone', noEndpoints: 'Nothing yet: other Home Assistants cannot call you.',
       kindScreen: 'Screen (wall tablet, kiosk…)', kindPerson: 'Person (a Home Assistant user)', kindPhone: 'SIP phone (through your PBX)',
       fSipNumber: 'Its extension on the PBX', fSipNumberHint: 'The number the PBX knows this device by, e.g. 201.',
       fDial: 'Dial code', fDialHint: 'What a SIP phone dials to call this. Route these numbers to HA Visio on your PBX.',
@@ -211,7 +211,7 @@
       errOffline: 'Ce Home Assistant est injoignable', errUnavailable: 'Indisponible', errUnknownContact: 'Contact inconnu',
       instanceHint: 'Le nom et les options réseau sont dans l\'onglet Configuration du module.',
       endpoints: 'Écrans et personnes ici', endpointsHint: 'Ce que les autres Home Assistant peuvent appeler sur celui-ci.',
-      addEndpoint: '+ Ajouter un écran ou une personne', noEndpoints: 'Rien pour l\'instant : les autres Home Assistant ne peuvent pas t\'appeler.',
+      addEndpoint: '+ Ajouter un écran, une personne ou un téléphone', noEndpoints: 'Rien pour l\'instant : les autres Home Assistant ne peuvent pas t\'appeler.',
       kindScreen: 'Écran (tablette murale, kiosque…)', kindPerson: 'Personne (un utilisateur Home Assistant)', kindPhone: 'Téléphone SIP (via ton standard)',
       fSipNumber: 'Son numéro sur le standard', fSipNumberHint: 'Le numéro sous lequel le standard connaît cet appareil, ex. 201.',
       fDial: 'Code à composer', fDialHint: 'Ce qu\'un téléphone SIP compose pour appeler ceci. Route ces numéros vers HA Visio sur ton standard.',
@@ -516,6 +516,7 @@
       h('button', { class: 'act sec', text: t('close'), on: { click: () => { box.hidden = true; } } })));
   };
 
+  $('btnAddEp').onclick = () => editEndpoint();
   $('btnSettings').onclick = () => { show('settings'); refresh(); };
   $('btnBack').onclick = () => show('home');
 

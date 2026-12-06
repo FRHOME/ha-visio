@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Settings: the "Add a screen, a person or a phone" button works again.
+
 ## 0.5.0
 
 SIP phones: IP phones, door stations, smart speakers with a SIP client (Echo with TECHO5…).
