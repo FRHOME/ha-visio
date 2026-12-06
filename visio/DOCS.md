@@ -101,7 +101,7 @@ Each contact and each local screen, person or phone gets a **dial code** (contac
 
 ### Example with the Asterisk add-on
 
-With the [Asterisk add-on](https://github.com/TECH7Fox/asterisk-hass-addons), put these files in `/addon_configs/b35499aa_asterisk/asterisk/custom/`, then restart the add-on. Use `ws://<IP of Home Assistant>:8088/ws` as `sip_server`.
+With the [Asterisk add-on](https://github.com/TECH7Fox/asterisk-hass-addons), put these files in `/addon_configs/<id>_asterisk/asterisk/custom/` (the add-on page shows the exact folder), then restart the add-on. Use `ws://<IP of Home Assistant>:8088/ws` as `sip_server`.
 
 `pjsip_custom.conf`:
 
