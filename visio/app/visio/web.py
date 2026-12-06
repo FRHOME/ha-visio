@@ -133,6 +133,7 @@ class IngressApp:
                 "contacts": self._contacts_admin(),
                 "suggested_urls": await self._suggested_urls(),
                 "peer_port": PEER_PORT,
+                "sip": self.calls.sip.status if self.calls.sip else {"enabled": False},
             }
         return web.json_response(body, headers={"Cache-Control": "no-store"})
 
@@ -172,7 +173,10 @@ class IngressApp:
 
     async def update_contact(self, request: web.Request) -> web.Response:
         self._guard(request)
-        contact = self.store.update_contact(request.match_info["id"], await self._body(request))
+        try:
+            contact = self.store.update_contact(request.match_info["id"], await self._body(request))
+        except ValueError as err:
+            raise web.HTTPBadRequest(text=str(err))
         if contact is None:
             raise web.HTTPNotFound()
         self.peers.ensure_dialers()

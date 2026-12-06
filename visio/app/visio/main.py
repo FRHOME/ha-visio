@@ -15,6 +15,7 @@ from .ha import HomeAssistant
 from .integration import IntegrationLink, watch as watch_integration
 from .kiosk import Kiosks
 from .peers import PeerManager
+from .sip_bridge import SipBridge
 from .store import Store
 from .web import IngressApp
 
@@ -56,6 +57,7 @@ def make_app() -> web.Application:
     calls = CallManager(store, opts, ha, Kiosks(ha))
 
     integration = IntegrationLink(store, calls, ha)
+    sip = SipBridge(store, opts, calls) if str(opts.get("sip_server") or "").strip() else None
 
     async def on_status(peer_id: str) -> None:
         await calls.peer_down(peer_id)
@@ -77,6 +79,9 @@ def make_app() -> web.Application:
         if opts.get("phone_calls", True):
             _app["integration"] = asyncio.create_task(watch_integration(ha, store))
         _app["republish"] = asyncio.create_task(republish())
+        if sip:
+            log.info("SIP phones through %s", opts["sip_server"])
+            sip.start()
 
     async def republish() -> None:
         # states set through the API vanish when Core restarts: keep the sensor alive
@@ -88,6 +93,8 @@ def make_app() -> web.Application:
         for key in ("republish", "integration"):
             if key in _app:
                 _app[key].cancel()
+        if sip:
+            await sip.stop()
         await peers.stop()
         await ha.stop()
 

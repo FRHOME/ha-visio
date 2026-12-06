@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+SIP phones: IP phones, door stations, smart speakers with a SIP client (Echo with TECHO5…).
+
+- New endpoint type "SIP phone": HA Visio calls its extension through your PBX, and it rings like any screen. Picking it up answers the call; audio flows between the browser and the PBX.
+- A SIP phone calls a contact or a local screen or person by dialing its dial code (contacts from 901, local endpoints from 801, editable). The callee's screen rings with the phone's name.
+- Works with any WebRTC-capable PBX (Asterisk, FreeSWITCH, FreePBX): HA Visio registers as one WebRTC extension over SIP-over-WebSocket. New options `sip_server`, `sip_username`, `sip_password`, `sip_domain`, `sip_verify_tls`. Nothing changes when `sip_server` is empty.
+- Screens answer a peer that does not trickle ICE candidates (a PBX) with a complete answer.
+- A call from a SIP phone answered on a mobile phone (HA Visio integration) is not supported yet: it is hung up.
+- Needs the same version on both Home Assistant instances.
+
 ## 0.4.0
 
 Answer on a phone, like a phone call.

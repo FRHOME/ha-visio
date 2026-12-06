@@ -22,5 +22,19 @@ configuration:
   phone_calls:
     name: Phone calls
     description: "Installs the HA Visio integration: each contact becomes a camera, and calls can ring phones with the Home Assistant app like a phone call (set the phones in the integration's options)."
+  sip_server:
+    name: PBX WebSocket address
+    description: "Optional, for SIP phones: the SIP-over-WebSocket address of a WebRTC-capable PBX, e.g. ws://192.168.1.10:8088/ws (Asterisk). Leave empty when you have no SIP phone."
+  sip_username:
+    name: PBX extension of HA Visio
+    description: The extension HA Visio registers as on the PBX (a WebRTC endpoint), e.g. visio.
+  sip_password:
+    name: PBX password of HA Visio
+  sip_domain:
+    name: SIP domain
+    description: Optional. Defaults to the host of the PBX address.
+  sip_verify_tls:
+    name: Check the PBX certificate
+    description: For a wss:// address. Turn off only for a self-signed certificate on your own network.
 network:
   8100/tcp: Peer link with the other Home Assistant instances

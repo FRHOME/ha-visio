@@ -86,6 +86,76 @@ When a phone answers, the other screens stop ringing; when a screen answers, the
 
 The phone receives the caller's camera and microphone directly from the caller's browser, like a screen does. It goes through your own Home Assistant only for signalling.
 
+## SIP phones
+
+IP phones, door stations and smart speakers with a SIP client can call and be called like a screen. HA Visio does not talk to them directly: they are registered on your own PBX, and HA Visio registers there too, as one WebRTC extension. Any PBX that accepts SIP over WebSocket with WebRTC works (Asterisk, FreeSWITCH, FreePBX…). Audio flows between the browser and the PBX, which converts it for the phone.
+
+1. On the PBX, create:
+   - an extension for HA Visio, with WebRTC (DTLS-SRTP, ICE, Opus or G.711);
+   - an extension for each phone, as you would for any SIP phone;
+   - a rule that sends the dial codes of HA Visio (by default 8XX and 9XX) to the HA Visio extension, keeping the dialed number.
+2. In the add-on **Configuration**, set `sip_server` (e.g. `ws://192.168.1.10:8088/ws`), `sip_username` and `sip_password`. The settings page then shows "registered to the PBX".
+3. In HA Visio **Settings**, add a **SIP phone** with its extension on the PBX. Share it with contacts like a screen.
+
+Each contact and each local screen, person or phone gets a **dial code** (contacts from 901, local endpoints from 801), shown in the settings and editable. A phone dials it to call everyone at that contact, or that screen or person here. The screen that rings shows the phone's name.
+
+### Example with the Asterisk add-on
+
+With the [Asterisk add-on](https://github.com/TECH7Fox/asterisk-hass-addons), put these files in `/addon_configs/b35499aa_asterisk/asterisk/custom/`, then restart the add-on. Use `ws://<IP of Home Assistant>:8088/ws` as `sip_server`.
+
+`pjsip_custom.conf`:
+
+```ini
+; HA Visio: a WebRTC client over the WebSocket
+[visio]
+type = endpoint
+context = default
+disallow = all
+allow = opus,ulaw
+webrtc = yes
+auth = visio
+aors = visio
+[visio]
+type = auth
+auth_type = userpass
+username = visio
+password = <a long random password>
+[visio]
+type = aor
+max_contacts = 1
+remove_existing = yes
+
+; A SIP phone over TLS with SRTP, e.g. a smart speaker
+[201]
+type = endpoint
+transport = transport-tls
+context = default
+disallow = all
+allow = ulaw
+media_encryption = sdes
+direct_media = no
+auth = 201
+aors = 201
+callerid = "Kitchen" <201>
+[201]
+type = auth
+auth_type = userpass
+username = 201
+password = <another password>
+[201]
+type = aor
+max_contacts = 1
+remove_existing = yes
+```
+
+`extensions.conf`: copy the add-on's `default/extensions.conf` and add, in `[default]`:
+
+```ini
+exten => _[89]XX,1,Dial(PJSIP/${EXTEN}@visio,60)
+```
+
+A phone that checks the PBX certificate (TLS) needs one issued for the name it connects to: use the **Let's Encrypt** add-on with a DNS challenge, point that name to Home Assistant in your local DNS, and set `certfile` / `keyfile` and `generate_ssl_cert: false` in the Asterisk add-on.
+
 ## Network
 
 - Each add-on listens on port **8100** (peer link). It must be reachable from the other instance: same LAN, VPN, or UniFi Site Magic. The two sites must use different IP ranges.
@@ -120,3 +190,7 @@ The phone receives the caller's camera and microphone directly from the caller's
 | `log_level` | `info` | |
 | `install_card` | `true` | Install the dashboard module (banner + card). |
 | `phone_calls` | `true` | Install the HA Visio integration so calls can ring phones (see *Phones*). |
+| `sip_server` | empty | SIP-over-WebSocket address of your PBX, for SIP phones (see *SIP phones*). |
+| `sip_username` / `sip_password` | empty | HA Visio's extension on the PBX. |
+| `sip_domain` | empty | SIP domain, when it differs from the PBX host. |
+| `sip_verify_tls` | `true` | Check the PBX certificate on a `wss://` address. |

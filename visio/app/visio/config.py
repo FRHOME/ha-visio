@@ -21,7 +21,7 @@ DEV_MODE = os.environ.get("VISIO_DEV") == "1"
 INGRESS_PORT = int(os.environ.get("VISIO_PORT", "8099"))
 PEER_PORT = int(os.environ.get("VISIO_PEER_PORT", "8100"))
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PROTOCOL = 1
 
 DEFAULTS: dict = {
@@ -34,6 +34,11 @@ DEFAULTS: dict = {
     "log_level": "info",
     "install_card": True,
     "phone_calls": True,
+    "sip_server": "",
+    "sip_username": "",
+    "sip_password": "",
+    "sip_domain": "",
+    "sip_verify_tls": True,
 }
 
 

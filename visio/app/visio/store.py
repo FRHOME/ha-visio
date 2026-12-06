@@ -17,11 +17,13 @@ from pathlib import Path
 
 log = logging.getLogger("visio")
 
-ENDPOINT_KINDS = ("screen", "person")
+ENDPOINT_KINDS = ("screen", "person", "phone")
+DIAL_RE = re.compile(r"^[0-9]{1,10}$")
+FIRST_DIAL = {"contact": 901, "endpoint": 801}
 
 ENDPOINT_DEFAULTS: dict = {
     "name": "",
-    "kind": "screen",          # screen = a fixed display (wall tablet…), person = a HA user
+    "kind": "screen",          # screen = a fixed display (wall tablet…), person = a HA user, phone = a SIP device
     "icon": "mdi:tablet",
     "match_user_agent": "",    # regex on the browser User-Agent
     "match_users": [],         # HA user names / ids
@@ -32,9 +34,11 @@ ENDPOINT_DEFAULTS: dict = {
     "return_button": "",       # button entity pressed after the call
     "turn_off": [],            # entities switched off during the call, restored after
     "turn_on": [],             # entities switched on during the call, restored after
+    "sip_number": "",          # phone: the extension the PBX knows the device by
+    "dial": "",                # what a SIP device dials to call this endpoint
 }
 
-CONTACT_PUBLIC = ("id", "name", "url", "share", "paired_at", "remote_endpoints")
+CONTACT_PUBLIC = ("id", "name", "url", "share", "paired_at", "remote_endpoints", "dial")
 
 
 def new_id() -> str:
@@ -58,12 +62,24 @@ def clean_endpoint(raw: dict, existing: dict | None = None) -> dict:
     ep["name"] = str(ep["name"]).strip()[:60] or "Screen"
     if ep["kind"] not in ENDPOINT_KINDS:
         ep["kind"] = "screen"
-    for key in ("icon", "match_user_agent", "kiosk_url", "open_service", "close_service", "return_button"):
+    for key in ("icon", "match_user_agent", "kiosk_url", "open_service", "close_service", "return_button", "sip_number", "dial"):
         ep[key] = str(ep.get(key) or "").strip()
     ep["kiosk_url"] = ep["kiosk_url"].rstrip("/")
     for key in ("match_users", "turn_off", "turn_on"):
         ep[key] = _clean_list(ep.get(key))
     ep["ring_all"] = bool(ep.get("ring_all"))
+    if ep["kind"] == "phone":
+        if ep["icon"] in ("", "mdi:tablet"):
+            ep["icon"] = "mdi:phone-voip"
+        if not re.fullmatch(r"[A-Za-z0-9_.+*#-]{1,40}", ep["sip_number"]):
+            raise ValueError("A SIP phone needs its extension (digits or letters, no spaces)")
+        ep["match_user_agent"], ep["match_users"], ep["kiosk_url"] = "", [], ""
+        ep["open_service"] = ep["close_service"] = ep["return_button"] = ""
+        ep["turn_off"], ep["turn_on"] = [], []
+    else:
+        ep["sip_number"] = ""
+    if ep["dial"] and not DIAL_RE.match(ep["dial"]):
+        raise ValueError("A dial code is 1 to 10 digits")
     if ep["match_user_agent"]:
         try:
             re.compile(ep["match_user_agent"])
@@ -92,7 +108,34 @@ class Store:
         self.data.setdefault("endpoints", [])
         self.data.setdefault("contacts", [])
         self.data.setdefault("integration_token", new_secret())
+        for c in self.contacts:
+            c.setdefault("dial", "")
+            if not c["dial"]:
+                c["dial"] = self.free_dial("contact")
+        for e in self.endpoints:
+            e.setdefault("sip_number", "")
+            e.setdefault("dial", "")
+            if not e["dial"]:
+                e["dial"] = self.free_dial("endpoint")
         self.save()
+
+    # --- dial codes ----------------------------------------------------------
+    def dial_owner(self, code: str) -> str | None:
+        """The id of the contact or endpoint that has this dial code."""
+        for item in (*self.data.get("contacts", []), *self.data.get("endpoints", [])):
+            if item.get("dial") == code:
+                return item["id"]
+        return None
+
+    def free_dial(self, kind: str) -> str:
+        n = FIRST_DIAL[kind]
+        while self.dial_owner(str(n)):
+            n += 1
+        return str(n)
+
+    def _check_dial(self, code: str, owner: str) -> None:
+        if code and (other := self.dial_owner(code)) and other != owner:
+            raise ValueError(f"The dial code {code} is already used")
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,6 +165,9 @@ class Store:
     def upsert_endpoint(self, raw: dict) -> dict:
         existing = self.endpoint(raw.get("id", "")) if raw.get("id") else None
         ep = clean_endpoint(raw, existing)
+        if not ep["dial"]:
+            ep["dial"] = self.free_dial("endpoint")
+        self._check_dial(ep["dial"], ep["id"])
         if existing:
             existing.clear()
             existing.update(ep)
@@ -149,7 +195,8 @@ class Store:
     def add_contact(self, contact_id: str, name: str, url: str, secret: str) -> dict:
         c = self.contact(contact_id)
         if c is None:
-            c = {"id": contact_id, "share": [], "paired_at": int(time.time()), "remote_endpoints": []}
+            c = {"id": contact_id, "share": [], "paired_at": int(time.time()), "remote_endpoints": [],
+                 "dial": self.free_dial("contact")}
             self.contacts.append(c)
         c.update({"name": (name or "Home Assistant")[:60], "url": (url or "").rstrip("/"), "secret": secret})
         self.save()
@@ -163,6 +210,12 @@ class Store:
             c["name"] = str(raw["name"]).strip()[:60] or c["name"]
         if "url" in raw:
             c["url"] = str(raw["url"]).strip().rstrip("/")
+        if "dial" in raw:
+            code = str(raw["dial"] or "").strip()
+            if code and not DIAL_RE.match(code):
+                raise ValueError("A dial code is 1 to 10 digits")
+            self._check_dial(code, contact_id)
+            c["dial"] = code
         if "share" in raw:
             known = {e["id"] for e in self.endpoints}
             c["share"] = [s for s in _clean_list(raw["share"]) if s in known]

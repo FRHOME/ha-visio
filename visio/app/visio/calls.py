@@ -99,6 +99,8 @@ class CallManager:
         self._local_worker: asyncio.Task | None = None
         # Where messages for a phone go: the HA Visio integration link, once it is connected.
         self.phone_relay: Callable[[dict], Awaitable[None]] | None = None
+        # SIP phones, through the PBX (`SipBridge`), when one is configured.
+        self.sip: Any = None
 
     def contact_name(self, peer_id: str) -> str:
         if peer_id == LOCAL:
@@ -169,7 +171,7 @@ class CallManager:
     def _caller_label(self, client: Client) -> str:
         for ep_id in client.endpoints:
             ep = self.store.endpoint(ep_id)
-            if ep and ep["kind"] == "screen":
+            if ep and ep["kind"] in ("screen", "phone"):
                 return ep["name"]
         return client.display
 
@@ -289,6 +291,8 @@ class CallManager:
         call.ringing = set()
         for other in others:
             await other.send({"type": "taken", "call": call.id})
+        if self.sip:
+            await self.sip.stop_ringing(call)
         answered = [ep for ep in call.targets if ep in client.endpoints]
         for ep_id in call.targets:
             if ep_id not in answered and (ep := self.store.endpoint(ep_id)):
@@ -371,6 +375,8 @@ class CallManager:
             if client.endpoints & target_set and not client.call_id and client is not caller:
                 call.ringing.add(client)
                 await client.send(self._incoming_msg(call))
+        if self.sip:
+            self.sip.ring(call, free)
         await self.send_peer(peer_id, {"type": "call.ringing", "call": call_id})
         self._timer(call, self.ring_duration, "missed")
         await self.ha.fire_event("ha_visio_incoming", {
@@ -399,6 +405,8 @@ class CallManager:
         del self.calls[call.id]
         if call.timer:
             call.timer.cancel()
+        if self.sip:
+            await self.sip.stop_ringing(call)
         log.info("Call %s with %s ended (%s)", call.direction, call.remote_name, reason)
         msg = {"type": "ended", "call": call.id, "reason": reason}
         for client in {call.client, *call.ringing}:

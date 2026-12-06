@@ -12,7 +12,7 @@
 if (!window.__haVisio) {
 window.__haVisio = true;
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const SLUG = new URL(import.meta.url).searchParams.get('slug') || '';
 const SENSOR = 'sensor.ha_visio';
 
@@ -99,7 +99,7 @@ class PhoneSessions {
         tr.direction = track ? (receive ? 'sendrecv' : 'sendonly') : (receive ? 'recvonly' : 'inactive');
       }
       await pc.setLocalDescription(await pc.createAnswer());
-      this.onSignal({ session: id, sdp: pc.localDescription });
+      this.onSignal({ session: id, sdp: await settled(pc, d.sdp.sdp) });
       for (const c of this.pending.get(id) || []) await pc.addIceCandidate(c).catch(() => {});
       this.pending.delete(id);
     } else if (d.ice) {
@@ -109,6 +109,17 @@ class PhoneSessions {
     }
   }
   close() { for (const pc of this.pcs.values()) pc.close(); this.pcs.clear(); this.pending.clear(); }
+}
+// A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
+async function settled(pc, remoteSdp) {
+  if (/\r?\na=ice-options:[^\r\n]*trickle/.test(remoteSdp || '')) return pc.localDescription;
+  if (pc.iceGatheringState !== 'complete') {
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 3000);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); } });
+    });
+  }
+  return pc.localDescription;
 }
 // Direction of each m-line of an offer, by mid ("recvonly": the other side wants to receive it).
 function offerDirections(sdp) {
@@ -262,7 +273,8 @@ class VisioClient extends EventTarget {
       this.pendingIce = [];
       if (d.sdp.type === 'offer') {
         await pc.setLocalDescription(await pc.createAnswer());
-        this.send({ type: 'signal', call: this.call.id, data: { sdp: pc.localDescription } });
+        const sdp = await settled(pc, d.sdp.sdp);
+        if (this.call && this.pc === pc) this.send({ type: 'signal', call: this.call.id, data: { sdp } });
       }
     } else if (d.ice) {
       if (pc.remoteDescription) await pc.addIceCandidate(d.ice).catch(() => {});
@@ -616,7 +628,7 @@ class HaVisioCard extends HTMLElement {
       const all = cfg.show_everyone !== false && eps.filter((e) => e.ring_all).length > 1
         ? `<button class="all" data-c="${esc(c.id)}" data-e="*" data-l="${esc(c.name)}" ${off ? 'disabled' : ''}><ha-icon icon="mdi:phone"></ha-icon>${esc(t('everyone'))}</button>` : '';
       const btns = eps.map((e) => `<button data-c="${esc(c.id)}" data-e="${esc(e.id)}" data-l="${esc(e.name)}" ${off ? 'disabled' : ''}>
-        <ha-icon icon="${esc(e.icon || (e.kind === 'person' ? 'mdi:account' : 'mdi:tablet'))}"></ha-icon>${esc(e.name)}</button>`).join('');
+        <ha-icon icon="${esc(e.icon || (e.kind === 'person' ? 'mdi:account' : e.kind === 'phone' ? 'mdi:phone-voip' : 'mdi:tablet'))}"></ha-icon>${esc(e.name)}</button>`).join('');
       return `<div class="contact"><div class="name"><span class="dot ${c.online ? 'on' : ''}"></span>${esc(c.name)}
         ${c.local ? `<small>${esc(t('here'))}</small>` : c.online ? '' : `<small>${esc(t('offline'))}</small>`}</div><div class="targets">${all}${btns}</div></div>`;
     }).join('');

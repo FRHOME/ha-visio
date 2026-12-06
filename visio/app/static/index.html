@@ -96,6 +96,7 @@
     <h2 data-t="endpoints"></h2>
     <p class="hint" style="margin:-4px 0 12px" data-t="endpointsHint"></p>
     <div id="epList"></div>
+    <p class="hint" id="sipInfo" style="margin:8px 0 0"></p>
     <div class="acts"><button class="act sec" id="btnAddEp" data-t="addEndpoint"></button></div>
     <div class="card" id="epForm" hidden style="margin-top:12px"></div>
 
@@ -176,7 +177,11 @@
       instanceHint: 'The name and network options are in the add-on Configuration tab.',
       endpoints: 'Screens & people here', endpointsHint: 'What other Home Assistants can call on this one.',
       addEndpoint: '+ Add a screen or a person', noEndpoints: 'Nothing yet: other Home Assistants cannot call you.',
-      kindScreen: 'Screen (wall tablet, kiosk…)', kindPerson: 'Person (a Home Assistant user)',
+      kindScreen: 'Screen (wall tablet, kiosk…)', kindPerson: 'Person (a Home Assistant user)', kindPhone: 'SIP phone (through your PBX)',
+      fSipNumber: 'Its extension on the PBX', fSipNumberHint: 'The number the PBX knows this device by, e.g. 201.',
+      fDial: 'Dial code', fDialHint: 'What a SIP phone dials to call this. Route these numbers to HA Visio on your PBX.',
+      sipOff: 'SIP phones: no PBX configured (add-on Configuration tab).', sipOk: 'SIP phones: registered to the PBX as {0}.', sipErr: 'SIP phones: cannot register to the PBX ({0}).',
+      ctDial: 'Dial code (a SIP phone dials it to call everyone there)',
       fName: 'Name', fKind: 'Type', fUa: 'Recognise the browser by its User-Agent (regex)', fUaUse: 'Use this browser', fUsers: 'Or by Home Assistant users (one per line)',
       fRingAll: 'Rings when a contact calls “Everyone”', fKiosk: 'Kiosk control (Kiosk Satellite…)',
       fKioskUrl: 'Home Assistant URL as seen by the kiosk', fKioskUrlHint: 'Kiosk Satellite: http://127.0.0.1:2325 (needed for the camera).',
@@ -207,7 +212,11 @@
       instanceHint: 'Le nom et les options réseau sont dans l\'onglet Configuration du module.',
       endpoints: 'Écrans et personnes ici', endpointsHint: 'Ce que les autres Home Assistant peuvent appeler sur celui-ci.',
       addEndpoint: '+ Ajouter un écran ou une personne', noEndpoints: 'Rien pour l\'instant : les autres Home Assistant ne peuvent pas t\'appeler.',
-      kindScreen: 'Écran (tablette murale, kiosque…)', kindPerson: 'Personne (un utilisateur Home Assistant)',
+      kindScreen: 'Écran (tablette murale, kiosque…)', kindPerson: 'Personne (un utilisateur Home Assistant)', kindPhone: 'Téléphone SIP (via ton standard)',
+      fSipNumber: 'Son numéro sur le standard', fSipNumberHint: 'Le numéro sous lequel le standard connaît cet appareil, ex. 201.',
+      fDial: 'Code à composer', fDialHint: 'Ce qu\'un téléphone SIP compose pour appeler ceci. Route ces numéros vers HA Visio sur ton standard.',
+      sipOff: 'Téléphones SIP : aucun standard configuré (onglet Configuration du module).', sipOk: 'Téléphones SIP : enregistré sur le standard en tant que {0}.', sipErr: 'Téléphones SIP : impossible de s\'enregistrer sur le standard ({0}).',
+      ctDial: 'Code à composer (un téléphone SIP le compose pour appeler tout le monde là-bas)',
       fName: 'Nom', fKind: 'Type', fUa: 'Reconnaître le navigateur par son User-Agent (regex)', fUaUse: 'Utiliser ce navigateur', fUsers: 'Ou par utilisateurs Home Assistant (un par ligne)',
       fRingAll: 'Sonne quand un contact appelle « Tout le monde »', fKiosk: 'Pilotage du kiosque (Kiosk Satellite…)',
       fKioskUrl: 'URL de Home Assistant vue par le kiosque', fKioskUrlHint: 'Kiosk Satellite : http://127.0.0.1:2325 (nécessaire pour la caméra).',
@@ -253,7 +262,7 @@
     return text ? JSON.parse(text) : {};
   }
   const lines = (s) => s.split(/[\n,]/).map(x => x.trim()).filter(Boolean);
-  const icon = (e) => e.kind === 'person' ? '👤' : '📺';
+  const icon = (e) => e.kind === 'person' ? '👤' : e.kind === 'phone' ? '☎️' : '📺';
 
   let S = null;            // /api/state
   let ws, retry = 0;
@@ -290,7 +299,7 @@
           tr.direction = track ? (receive ? 'sendrecv' : 'sendonly') : (receive ? 'recvonly' : 'inactive');
         }
         await pc.setLocalDescription(await pc.createAnswer());
-        this.onSignal({ session: id, sdp: pc.localDescription });
+        this.onSignal({ session: id, sdp: await settled(pc, d.sdp.sdp) });
         for (const c of this.pending.get(id) || []) await pc.addIceCandidate(c).catch(() => {});
         this.pending.delete(id);
       } else if (d.ice) {
@@ -300,6 +309,17 @@
       }
     }
     close() { for (const pc of this.pcs.values()) pc.close(); this.pcs.clear(); this.pending.clear(); }
+  }
+  // A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
+  async function settled(pc, remoteSdp) {
+    if (/\r?\na=ice-options:[^\r\n]*trickle/.test(remoteSdp || '')) return pc.localDescription;
+    if (pc.iceGatheringState !== 'complete') {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 3000);
+        pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); } });
+      });
+    }
+    return pc.localDescription;
   }
   // Direction of each m-line of an offer, by mid ("recvonly": the other side wants to receive it).
   function offerDirections(sdp) {
@@ -350,9 +370,11 @@
     if (!A.endpoints.length) list.append(h('div', { class: 'card muted', text: t('noEndpoints') }));
     for (const e of A.endpoints) {
       list.append(h('div', { class: 'card item' },
-        h('span', {}, icon(e) + ' ', h('span', { class: 'name', text: e.name })),
+        h('span', {}, icon(e) + ' ', h('span', { class: 'name', text: e.name }), sipOn() && e.dial ? h('span', { class: 'muted', text: '  ☎ ' + e.dial }) : null),
         h('button', { class: 'act sec', text: '✏️', on: { click: () => editEndpoint(e) } })));
     }
+    const sip = A.sip || { enabled: false };
+    $('sipInfo').textContent = !sip.enabled ? t('sipOff') : sip.registered ? t('sipOk', sip.user) : t('sipErr', sip.error || '…');
     // contacts
     const cl = $('ctList'); cl.replaceChildren();
     if (!A.contacts.length) cl.append(h('div', { class: 'card muted', text: t('noCt') }));
@@ -365,28 +387,38 @@
 
   function editEndpoint(e) {
     const isNew = !e;
-    e = e || { name: '', kind: 'screen', match_user_agent: '', match_users: [], ring_all: true, kiosk_url: '', open_service: '', close_service: '', return_button: '', turn_off: [], turn_on: [] };
+    e = e || { name: '', kind: 'screen', match_user_agent: '', match_users: [], ring_all: true, kiosk_url: '', open_service: '', close_service: '', return_button: '', turn_off: [], turn_on: [], sip_number: '', dial: '' };
     const f = {};
     const field = (key, label, value, hint, tag = 'input') => {
       f[key] = h(tag, tag === 'input' ? { value } : {}); if (tag === 'textarea') f[key].value = value;
       return [h('label', { text: label }), f[key], hint ? h('div', { class: 'hint', text: hint }) : null].filter(Boolean);
     };
-    f.kind = h('select', {}, h('option', { value: 'screen', text: t('kindScreen') }), h('option', { value: 'person', text: t('kindPerson') }));
+    f.kind = h('select', {}, h('option', { value: 'screen', text: t('kindScreen') }), h('option', { value: 'person', text: t('kindPerson') }),
+      sipOn() || e.kind === 'phone' ? h('option', { value: 'phone', text: t('kindPhone') }) : null);
     f.kind.value = e.kind;
     f.ring_all = h('input', { type: 'checkbox' }); f.ring_all.checked = e.ring_all;
     const uaUse = h('button', { class: 'act sec', style: 'margin-top:8px', text: t('fUaUse'), on: { click: () => {
       const ua = S.me.user_agent; const m = ua.match(/KioskSatellite|FreeKiosk|Fully|Kiosk/i);
       f.match_user_agent.value = m ? m[0] : ua.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     } } });
+    const phoneBox = h('div', {}, ...field('sip_number', t('fSipNumber'), e.sip_number || '', t('fSipNumberHint')));
+    const browserBox = h('div', {}, ...field('match_user_agent', t('fUa'), e.match_user_agent), uaUse,
+      ...field('match_users', t('fUsers'), e.match_users.join('\n'), null, 'textarea'));
+    const syncKind = () => {
+      const phone = f.kind.value === 'phone';
+      phoneBox.hidden = !phone; browserBox.hidden = phone;
+      box.querySelectorAll('.browser-only').forEach((el) => { el.hidden = phone; });
+    };
+    f.kind.addEventListener('change', syncKind);
     const err = h('div', { class: 'err' });
     const box = $('epForm'); box.hidden = false;
     box.replaceChildren(
       ...field('name', t('fName'), e.name),
       h('label', { text: t('fKind') }), f.kind,
-      ...field('match_user_agent', t('fUa'), e.match_user_agent), uaUse,
-      ...field('match_users', t('fUsers'), e.match_users.join('\n'), null, 'textarea'),
+      phoneBox, browserBox,
+      sipOn() ? h('div', {}, ...field('dial', t('fDial'), e.dial || '', t('fDialHint'))) : null,
       h('label', { class: 'check' }, f.ring_all, t('fRingAll')),
-      h('details', { open: !!e.open_service },
+      h('details', { open: !!e.open_service, class: 'browser-only' },
         h('summary', { text: t('fKiosk') }),
         ...field('kiosk_url', t('fKioskUrl'), e.kiosk_url, t('fKioskUrlHint')),
         h('div', { class: 'grid2' },
@@ -400,7 +432,8 @@
         h('button', { class: 'act', text: t('save'), on: { click: async () => {
           const body = { name: f.name.value, kind: f.kind.value, match_user_agent: f.match_user_agent.value, match_users: lines(f.match_users.value),
             ring_all: f.ring_all.checked, kiosk_url: f.kiosk_url.value, open_service: f.open_service.value, close_service: f.close_service.value,
-            return_button: f.return_button.value, turn_off: lines(f.turn_off.value), turn_on: lines(f.turn_on.value) };
+            return_button: f.return_button.value, turn_off: lines(f.turn_off.value), turn_on: lines(f.turn_on.value),
+            sip_number: f.sip_number.value, dial: f.dial ? f.dial.value : (e.dial || '') };
           if (!isNew) body.id = e.id;
           try { await api('POST', 'api/endpoints', body); box.hidden = true; toast(t('saved')); await refresh(true); }
           catch (x) { err.textContent = x.message; }
@@ -410,11 +443,14 @@
           if (!confirm(t('confirmRemoveEp', e.name))) return;
           await api('DELETE', 'api/endpoints/' + e.id); box.hidden = true; await refresh(true);
         } } })));
+    syncKind();
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  const sipOn = () => !!(S?.admin?.sip?.enabled);
 
   function contactCard(c) {
     const url = h('input', { value: c.url || '' });
+    const dial = h('input', { value: c.dial || '', inputmode: 'numeric' });
     const shareAll = h('input', { type: 'checkbox' }); shareAll.checked = !(c.share || []).length;
     const boxes = S.admin.endpoints.map(e => { const cb = h('input', { type: 'checkbox', value: e.id }); cb.checked = (c.share || []).includes(e.id); return h('label', { class: 'check' }, cb, e.name); });
     const sync = () => boxes.forEach(b => { b.style.display = shareAll.checked ? 'none' : 'flex'; });
@@ -424,11 +460,12 @@
       h('div', { class: 'contact-head' }, h('span', { class: 'dot' + (c.online ? ' on' : '') }), h('b', { text: c.name }), h('span', { class: 'muted', text: c.online ? t('online') : t('offline') })),
       h('details', {}, h('summary', { text: t('settings') }),
         h('label', { text: t('ctAddress') }), url,
+        sipOn() ? h('label', { text: t('ctDial') }) : null, sipOn() ? dial : null,
         h('label', { text: t('ctShare') }), h('label', { class: 'check' }, shareAll, t('ctShareAll')), boxes,
         h('div', { class: 'acts' },
           h('button', { class: 'act', text: t('save'), on: { click: async () => {
             const share = shareAll.checked ? [] : boxes.map(b => b.querySelector('input')).filter(i => i.checked).map(i => i.value);
-            try { await api('PATCH', 'api/contacts/' + c.id, { url: url.value, share }); toast(t('saved')); await refresh(); } catch (x) { err.textContent = x.message; }
+            try { await api('PATCH', 'api/contacts/' + c.id, { url: url.value, share, dial: dial.value }); toast(t('saved')); await refresh(); } catch (x) { err.textContent = x.message; }
           } } }),
           h('button', { class: 'act danger', text: t('remove'), on: { click: async () => {
             if (!confirm(t('confirmUnpair', c.name))) return;
@@ -562,8 +599,10 @@
       for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
       pendingIce = [];
       if (d.sdp.type === 'offer') {
+        const mine = pc;
         await pc.setLocalDescription(await pc.createAnswer());
-        send({ type: 'signal', call: call.id, data: { sdp: pc.localDescription } });
+        const sdp = await settled(pc, d.sdp.sdp);
+        if (call && pc === mine) send({ type: 'signal', call: call.id, data: { sdp } });
       }
     } else if (d.ice) {
       if (pc.remoteDescription) await pc.addIceCandidate(d.ice).catch(() => {});

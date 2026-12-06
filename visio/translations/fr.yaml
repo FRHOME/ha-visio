@@ -22,5 +22,19 @@ configuration:
   phone_calls:
     name: Appels sur téléphone
     description: "Installe l'intégration HA Visio : chaque contact devient une caméra, et les appels peuvent sonner sur les téléphones avec l'app Home Assistant comme un appel téléphonique (choisir les téléphones dans les options de l'intégration)."
+  sip_server:
+    name: Adresse WebSocket du standard
+    description: "Facultatif, pour les téléphones SIP : l'adresse SIP sur WebSocket d'un standard compatible WebRTC, ex. ws://192.168.1.10:8088/ws (Asterisk). Laisser vide sans téléphone SIP."
+  sip_username:
+    name: Numéro de HA Visio sur le standard
+    description: Le compte sous lequel HA Visio s'enregistre sur le standard (un compte WebRTC), ex. visio.
+  sip_password:
+    name: Mot de passe de HA Visio sur le standard
+  sip_domain:
+    name: Domaine SIP
+    description: Facultatif. Par défaut, l'hôte de l'adresse du standard.
+  sip_verify_tls:
+    name: Vérifier le certificat du standard
+    description: Pour une adresse wss://. À désactiver seulement pour un certificat auto-signé sur ton réseau.
 network:
   8100/tcp: Lien pair avec les autres instances Home Assistant

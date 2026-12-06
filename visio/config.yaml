@@ -1,5 +1,5 @@
 name: HA Visio
-version: "0.4.0"
+version: "0.5.0"
 slug: visio
 description: Video calls between Home Assistant instances, on any screen — no app to install
 url: https://github.com/FRHOME/ha-visio
@@ -33,6 +33,11 @@ options:
   log_level: info
   install_card: true
   phone_calls: true
+  sip_server: ""
+  sip_username: ""
+  sip_password: ""
+  sip_domain: ""
+  sip_verify_tls: true
 schema:
   instance_name: str
   peer_url: str?
@@ -44,3 +49,8 @@ schema:
   log_level: list(debug|info|warning|error)
   install_card: bool
   phone_calls: bool
+  sip_server: str?
+  sip_username: str?
+  sip_password: password?
+  sip_domain: str?
+  sip_verify_tls: bool

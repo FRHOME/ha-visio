@@ -13,6 +13,7 @@ Video calls between Home Assistant instances, on any screen that shows Home Assi
 - Kiosk screens are woken up, the call page opens, the screensaver is paused, then everything goes back to the dashboard.
 - Calls in both directions; presence; per-contact sharing.
 - Incoming calls can also ring your iPhone like a real call (CallKit), with video and two-way audio, through the bundled HA Visio integration.
+- SIP phones (IP phones, door stations, smart speakers with a SIP client) call and are called like a screen, through your own PBX.
 - `sensor.ha_visio` and `ha_visio_*` events for automations.
 
 ## Installation
