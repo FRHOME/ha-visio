@@ -133,7 +133,8 @@ class SipBridge:
                 continue
             dialog = self.agent.call(ep["sip_number"], call.remote_name)
             self.ringing.setdefault(call.id, {})[ep["id"]] = dialog
-            dialog.on_ringing = self._noop
+            drop_in = bool(ep.get("answer_service")) and bool(call.caller_endpoints & set(ep.get("drop_in_from") or []))
+            dialog.on_ringing = (lambda e=ep, d=dialog: self._drop_in(e, d)) if drop_in else self._noop
             dialog.on_answer = lambda offer, c=call, e=ep, d=dialog: self._device_answered(c, e, d, offer)
             dialog.on_failed = lambda status, c=call, e=ep: self._device_failed(c, e, status)
             log.info("Ringing %s (%s)", ep["name"], ep["sip_number"])
@@ -141,6 +142,14 @@ class SipBridge:
     @staticmethod
     async def _noop() -> None:
         return None
+
+    async def _drop_in(self, ep: dict, dialog: OutgoingCall) -> None:
+        """A caller allowed to drop in: have the device pick up by itself, once it rings."""
+        if getattr(dialog, "dropped_in", False) or dialog.done:
+            return
+        dialog.dropped_in = True
+        log.info("Dropping in on %s", ep["name"])
+        await self.calls.ha.call_service(ep["answer_service"])
 
     async def _device_answered(self, call: Call, ep: dict, dialog: OutgoingCall, offer: str) -> None:
         self.ringing.get(call.id, {}).pop(ep["id"], None)

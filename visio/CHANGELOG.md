@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Drop in on SIP phones: a phone can pick up by itself when chosen screens or people of the same Home Assistant call it. Set its answer action (e.g. `esphome.kitchen_phone_answer`) and tick who may drop in. Calls from contacts always ring.
+
 ## 0.5.1
 
 - Settings: the "Add a screen, a person or a phone" button works again.

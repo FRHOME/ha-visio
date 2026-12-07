@@ -189,7 +189,7 @@ async def run_all():
 
 if __name__ == "__main__":
     subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse {SUP_LOG_A} /tmp/visio-sup-b.log", shell=True)
-    env = {**os.environ, "FAKE_INTEGRATION_VERSION": "0.5.1"}
+    env = {**os.environ, "FAKE_INTEGRATION_VERSION": "0.5.2"}
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), "19000", SUP_LOG_A], env=env))
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), "29000", "/tmp/visio-sup-b.log"]))
     for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):

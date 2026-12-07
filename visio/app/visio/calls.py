@@ -84,6 +84,7 @@ class Call:
     timer: asyncio.Task | None = None
     started: float = field(default_factory=time.time)
     answered: float = 0.0
+    caller_endpoints: set[str] = field(default_factory=set)   # local call: the caller's own endpoints
 
 
 class CallManager:
@@ -365,7 +366,8 @@ class CallManager:
             return
         sender = msg.get("from") if isinstance(msg.get("from"), dict) else {}
         name = str(sender.get("name") or contact["name"])[:60]
-        call = Call(id=call_id, peer_id=peer_id, direction="in", remote_name=name, targets=[e["id"] for e in free])
+        call = Call(id=call_id, peer_id=peer_id, direction="in", remote_name=name, targets=[e["id"] for e in free],
+                    caller_endpoints=set(caller.endpoints) if caller else set())
         self.calls[call_id] = call
         log.info("Incoming call from %s (%s) → %s", name, contact["name"], ", ".join(e["name"] for e in free))
         for ep in free:

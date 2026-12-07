@@ -99,6 +99,8 @@ IP phones, door stations and smart speakers with a SIP client can call and be ca
 
 Each contact and each local screen, person or phone gets a **dial code** (contacts from 901, local endpoints from 801), shown in the settings and editable. A phone dials it to call everyone at that contact, or that screen or person here. The screen that rings shows the phone's name.
 
+**Drop in**: a phone that Home Assistant can make pick up (an action such as `esphome.kitchen_phone_answer`) can answer by itself when chosen screens or people of the same Home Assistant call it. Set its answer action and tick them in the phone's settings. Calls from contacts always ring.
+
 ### Example with the Asterisk add-on
 
 With the [Asterisk add-on](https://github.com/TECH7Fox/asterisk-hass-addons), put these files in `/addon_configs/<id>_asterisk/asterisk/custom/` (the add-on page shows the exact folder), then restart the add-on. Use `ws://<IP of Home Assistant>:8088/ws` as `sip_server`.

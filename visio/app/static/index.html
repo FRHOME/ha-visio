@@ -179,6 +179,8 @@
       addEndpoint: '+ Add a screen, a person or a phone', noEndpoints: 'Nothing yet: other Home Assistants cannot call you.',
       kindScreen: 'Screen (wall tablet, kiosk…)', kindPerson: 'Person (a Home Assistant user)', kindPhone: 'SIP phone (through your PBX)',
       fSipNumber: 'Its extension on the PBX', fSipNumberHint: 'The number the PBX knows this device by, e.g. 201.',
+      fAnswerService: 'Action that makes it pick up (for drop in)', fAnswerServiceHint: 'A Home Assistant action, e.g. esphome.kitchen_phone_answer. Leave empty if the phone cannot be answered remotely.',
+      fDropIn: 'Picks up by itself (drop in) when called from:',
       fDial: 'Dial code', fDialHint: 'What a SIP phone dials to call this. Route these numbers to HA Visio on your PBX.',
       sipOff: 'SIP phones: no PBX configured (add-on Configuration tab).', sipOk: 'SIP phones: registered to the PBX as {0}.', sipErr: 'SIP phones: cannot register to the PBX ({0}).',
       ctDial: 'Dial code (a SIP phone dials it to call everyone there)',
@@ -214,6 +216,8 @@
       addEndpoint: '+ Ajouter un écran, une personne ou un téléphone', noEndpoints: 'Rien pour l\'instant : les autres Home Assistant ne peuvent pas t\'appeler.',
       kindScreen: 'Écran (tablette murale, kiosque…)', kindPerson: 'Personne (un utilisateur Home Assistant)', kindPhone: 'Téléphone SIP (via ton standard)',
       fSipNumber: 'Son numéro sur le standard', fSipNumberHint: 'Le numéro sous lequel le standard connaît cet appareil, ex. 201.',
+      fAnswerService: 'Action qui le fait décrocher (pour le drop in)', fAnswerServiceHint: 'Une action Home Assistant, ex. esphome.alexa_cuisine_phone_answer. Laisser vide si l\'appareil ne peut pas décrocher à distance.',
+      fDropIn: 'Décroche tout seul (drop in) quand l\'appel vient de :',
       fDial: 'Code à composer', fDialHint: 'Ce qu\'un téléphone SIP compose pour appeler ceci. Route ces numéros vers HA Visio sur ton standard.',
       sipOff: 'Téléphones SIP : aucun standard configuré (onglet Configuration du module).', sipOk: 'Téléphones SIP : enregistré sur le standard en tant que {0}.', sipErr: 'Téléphones SIP : impossible de s\'enregistrer sur le standard ({0}).',
       ctDial: 'Code à composer (un téléphone SIP le compose pour appeler tout le monde là-bas)',
@@ -401,7 +405,14 @@
       const ua = S.me.user_agent; const m = ua.match(/KioskSatellite|FreeKiosk|Fully|Kiosk/i);
       f.match_user_agent.value = m ? m[0] : ua.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     } } });
-    const phoneBox = h('div', {}, ...field('sip_number', t('fSipNumber'), e.sip_number || '', t('fSipNumberHint')));
+    const dropFrom = new Set(e.drop_in_from || []);
+    const dropBoxes = (S.admin.endpoints || []).filter((x) => x.kind !== 'phone' && x.id !== e.id).map((x) => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = dropFrom.has(x.id); cb.dataset.ep = x.id;
+      return h('label', { class: 'check' }, cb, icon(x) + ' ' + x.name);
+    });
+    const phoneBox = h('div', {}, ...field('sip_number', t('fSipNumber'), e.sip_number || '', t('fSipNumberHint')),
+      ...field('answer_service', t('fAnswerService'), e.answer_service || '', t('fAnswerServiceHint')),
+      dropBoxes.length ? h('label', { text: t('fDropIn') }) : null, ...dropBoxes);
     const browserBox = h('div', {}, ...field('match_user_agent', t('fUa'), e.match_user_agent), uaUse,
       ...field('match_users', t('fUsers'), e.match_users.join('\n'), null, 'textarea'));
     const syncKind = () => {
@@ -433,7 +444,9 @@
           const body = { name: f.name.value, kind: f.kind.value, match_user_agent: f.match_user_agent.value, match_users: lines(f.match_users.value),
             ring_all: f.ring_all.checked, kiosk_url: f.kiosk_url.value, open_service: f.open_service.value, close_service: f.close_service.value,
             return_button: f.return_button.value, turn_off: lines(f.turn_off.value), turn_on: lines(f.turn_on.value),
-            sip_number: f.sip_number.value, dial: f.dial ? f.dial.value : (e.dial || '') };
+            sip_number: f.sip_number.value, dial: f.dial ? f.dial.value : (e.dial || ''),
+            answer_service: f.answer_service.value,
+            drop_in_from: dropBoxes.map((l) => l.querySelector('input')).filter((c) => c.checked).map((c) => c.dataset.ep) };
           if (!isNew) body.id = e.id;
           try { await api('POST', 'api/endpoints', body); box.hidden = true; toast(t('saved')); await refresh(true); }
           catch (x) { err.textContent = x.message; }

@@ -19,6 +19,7 @@ log = logging.getLogger("visio")
 
 ENDPOINT_KINDS = ("screen", "person", "phone")
 DIAL_RE = re.compile(r"^[0-9]{1,10}$")
+SERVICE_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 FIRST_DIAL = {"contact": 901, "endpoint": 801}
 
 ENDPOINT_DEFAULTS: dict = {
@@ -35,6 +36,8 @@ ENDPOINT_DEFAULTS: dict = {
     "turn_off": [],            # entities switched off during the call, restored after
     "turn_on": [],             # entities switched on during the call, restored after
     "sip_number": "",          # phone: the extension the PBX knows the device by
+    "answer_service": "",      # phone: the HA action that makes the device pick up (drop in)
+    "drop_in_from": [],        # phone: local endpoints whose calls it picks up by itself
     "dial": "",                # what a SIP device dials to call this endpoint
 }
 
@@ -62,7 +65,8 @@ def clean_endpoint(raw: dict, existing: dict | None = None) -> dict:
     ep["name"] = str(ep["name"]).strip()[:60] or "Screen"
     if ep["kind"] not in ENDPOINT_KINDS:
         ep["kind"] = "screen"
-    for key in ("icon", "match_user_agent", "kiosk_url", "open_service", "close_service", "return_button", "sip_number", "dial"):
+    for key in ("icon", "match_user_agent", "kiosk_url", "open_service", "close_service", "return_button", "sip_number", "dial",
+                "answer_service"):
         ep[key] = str(ep.get(key) or "").strip()
     ep["kiosk_url"] = ep["kiosk_url"].rstrip("/")
     for key in ("match_users", "turn_off", "turn_on"):
@@ -76,8 +80,12 @@ def clean_endpoint(raw: dict, existing: dict | None = None) -> dict:
         ep["match_user_agent"], ep["match_users"], ep["kiosk_url"] = "", [], ""
         ep["open_service"] = ep["close_service"] = ep["return_button"] = ""
         ep["turn_off"], ep["turn_on"] = [], []
+        if ep["answer_service"] and not SERVICE_RE.match(ep["answer_service"]):
+            raise ValueError("The answer action looks like domain.action")
+        raw_from = raw.get("drop_in_from", (existing or {}).get("drop_in_from", []))
+        ep["drop_in_from"] = [str(x) for x in raw_from if isinstance(x, str)][:50] if isinstance(raw_from, list) else []
     else:
-        ep["sip_number"] = ""
+        ep["sip_number"], ep["answer_service"], ep["drop_in_from"] = "", "", []
     if ep["dial"] and not DIAL_RE.match(ep["dial"]):
         raise ValueError("A dial code is 1 to 10 digits")
     if ep["match_user_agent"]:
