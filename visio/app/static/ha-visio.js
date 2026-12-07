@@ -12,7 +12,7 @@
 if (!window.__haVisio) {
 window.__haVisio = true;
 
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 const SLUG = new URL(import.meta.url).searchParams.get('slug') || '';
 const SENSOR = 'sensor.ha_visio';
 

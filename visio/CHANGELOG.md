@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- A SIP phone shows the contact's name (e.g. "Toulouse") for calls from a contact, and the caller's name for local calls.
+
 ## 0.5.2
 
 - Drop in on SIP phones: a phone can pick up by itself when chosen screens or people of the same Home Assistant call it. Set its answer action (e.g. `esphome.kitchen_phone_answer`) and tick who may drop in. Calls from contacts always ring.

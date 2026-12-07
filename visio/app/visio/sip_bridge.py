@@ -131,13 +131,19 @@ class SipBridge:
             if not self.agent.registered:
                 log.warning("Cannot ring %s: not registered to the PBX", ep["name"])
                 continue
-            dialog = self.agent.call(ep["sip_number"], call.remote_name)
+            dialog = self.agent.call(ep["sip_number"], self._caller_name(call))
             self.ringing.setdefault(call.id, {})[ep["id"]] = dialog
             drop_in = bool(ep.get("answer_service")) and bool(call.caller_endpoints & set(ep.get("drop_in_from") or []))
             dialog.on_ringing = (lambda e=ep, d=dialog: self._drop_in(e, d)) if drop_in else self._noop
             dialog.on_answer = lambda offer, c=call, e=ep, d=dialog: self._device_answered(c, e, d, offer)
             dialog.on_failed = lambda status, c=call, e=ep: self._device_failed(c, e, status)
             log.info("Ringing %s (%s)", ep["name"], ep["sip_number"])
+
+    def _caller_name(self, call: Call) -> str:
+        """What the phone shows and says: who calls here, or the contact a call comes from."""
+        if call.peer_id == LOCAL:
+            return call.remote_name
+        return (self.store.contact(call.peer_id) or {}).get("name") or call.remote_name
 
     @staticmethod
     async def _noop() -> None:
