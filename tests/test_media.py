@@ -84,15 +84,11 @@ async def main():
         # 4. The tablet turns its own camera on (it answered audio).
         await pb.click("#btnCam")
         check("caller now sees the tablet", await remote_video(pa))
-        # 5. On a phone browser without an earpiece output, the speaker stays on and the page says why.
+        # 5. On an iPhone, iOS ignores the output a page picks: no speaker button, no output menu.
         await pa.evaluate("Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })")
         await pa.click("#btnMic"); await pa.click("#btnMic")      # refreshes the controls
-        check("phone: the speaker button shows", await visible(pa, "#btnSpk", True))
-        check("phone without earpiece: shown as loudspeaker", await pa.locator("#btnSpk").evaluate("b => b.classList.contains('on')"))
-        await pa.click("#btnSpk")
-        await visible(pa, "#msg", True)
-        msg = await pa.locator("#msg").inner_text()
-        check("no earpiece here: the page says so", "haut-parleur" in msg.lower() or "loudspeaker" in msg.lower(), msg)
+        check("iPhone: no speaker button", await pa.locator("#btnSpk").is_hidden())
+        check("iPhone: no output menu", await pa.locator("#btnAudio").is_hidden())
         await pa.click("#btnHang")
         await pb.wait_for_selector("#end.on", timeout=8000)
 

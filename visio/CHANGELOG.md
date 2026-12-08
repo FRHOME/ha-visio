@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- iPhone and iPad: the call screen no longer offers a speaker button or an output menu. Tests on a real iPhone showed that iOS ignores the output a web page picks: the sound stays on the loudspeaker, or on a connected headset (AirPods, wired), which iOS picks by itself. The earpiece will come with native calls in the companion app (CallKit).
+- Phones: the call controls fit the screen (camera, flip, microphone, hang up).
+
 ## 0.6.1
 
 - Dashboards really load the new module after an update: its address now changes with its content. Until now it kept the 0.5.4 address, so phones and browsers kept showing the old call screen.

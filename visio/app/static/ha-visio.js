@@ -130,8 +130,9 @@ const AudioRoute = {
     const inputs = all.filter((d) => d.kind === 'audioinput' && real(d));
     // The empty sink id is the default output: the loudspeaker on a phone. On iPhone, picking the
     // receiver's id (the earpiece) is what makes WebKit route the call there.
-    const outputs = 'setSinkId' in HTMLMediaElement.prototype && all.some((d) => d.kind === 'audiooutput' && real(d))
-      ? [{ deviceId: '', label: '' }, ...all.filter((d) => d.kind === 'audiooutput' && real(d))] : [];
+    const named = (d) => d.kind === 'audiooutput' && real(d) && !/^(par d[ée]faut|default)\b/i.test(d.label);
+    const outputs = 'setSinkId' in HTMLMediaElement.prototype && !/iPhone|iPad|iPod/.test(navigator.userAgent) && all.some(named)
+      ? [{ deviceId: '', label: '' }, ...all.filter(named)] : [];
     return { inputs, outputs };
   },
   current(stream) { return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || ''; },
@@ -161,6 +162,7 @@ const AudioRoute = {
   },
   // Prefer a headset: at the start of a call, and when one connects. Back to the default mic when it leaves.
   async follow(stream, pcs, known) {
+    if (this.IOS) return false;   // iOS routes headsets itself
     const { inputs } = await this.devices();
     const ids = new Set(inputs.map((d) => d.deviceId));
     const cur = this.current(stream);
@@ -234,6 +236,10 @@ class CallMedia {
   // The sound output for the remote media element(s): '' is the default (loudspeaker), else the earpiece.
   // Phones only: a computer or a tablet has one output, picked by the system.
   get handset() { return /iPhone|iPod|Android.*Mobile/.test(navigator.userAgent); }
+  // Whether this browser really sends the sound where the page asks. iPhones and iPads do not: iOS
+  // keeps the loudspeaker (or a connected headset) whatever the page picks, so no choice is offered
+  // there; the companion app's native calls (CallKit) are the way to get the earpiece.
+  get routable() { return 'setSinkId' in HTMLMediaElement.prototype && !/iPhone|iPad|iPod/.test(navigator.userAgent); }
   // Whether the call is heard on the loudspeaker, as the speaker button shows it.
   get loud() { return this.speaker || !this.canEarpiece; }
   sink() { return this.override || (this.speaker || !this.receiver ? '' : this.receiver); }
@@ -733,6 +739,7 @@ const OVERLAY_CSS = `
   .top b { font-size: 18px; font-weight: 600; } .top span { display: block; font-size: 13px; color: rgba(255,255,255,.75); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 18px; padding: 34px 0 20px; background: linear-gradient(transparent, rgba(0,0,0,.6)); }
   .bar .round { width: 56px; height: 56px; }
+  @media (max-width: 600px) { .bar { gap: 12px; padding: 30px 8px calc(18px + env(safe-area-inset-bottom)); } .bar .round { width: 52px; height: 52px; } }
   .win.mini .top, .win.mini .bar { display: none; }
   .mini-ctl { position: absolute; inset: auto 8px 8px 8px; display: none; justify-content: space-between; }
   .win.mini .mini-ctl { display: flex; }
@@ -782,7 +789,7 @@ class VisioOverlay extends HTMLElement {
       const hasMic = client.has('mic');
       const showRemote = client.remoteVideo();
       const m = client.media;
-      const headset = !!m.headset;
+      const headset = m.routable && (client.audio.inputs.length > 1 || client.audio.outputs.length > 1);
       html = `${client.mini ? '' : '<div class="backdrop" id="backdrop"></div>'}
         <div class="win ${client.mini ? 'mini' : 'big'}" id="win" style="${client.mini && this.pos ? `right:auto;bottom:auto;left:${this.pos.x}px;top:${this.pos.y}px` : ''}">
           <div class="placeholder"><div class="avatar">${esc(initial(c.name))}</div>${client.mini ? '' : `<b class="pname">${esc(c.name)}</b>`}</div>
@@ -791,7 +798,7 @@ class VisioOverlay extends HTMLElement {
           <div class="top"><b>${esc(c.name)}</b><span>${esc(c.sub)} · <span id="clock" style="display:inline">${fmt(Math.floor((Date.now() - c.t0) / 1000))}</span></span></div>
           ${client.unstable ? `<div class="warn">${esc(t('unstable'))}</div>` : ''}
           <div class="bar">
-            ${m.handset ? `<button class="round ${m.loud && !m.override ? 'white' : 'grey'}" id="spk" title="${esc(t('speaker'))}">${svg(P.speaker)}</button>` : ''}
+            ${m.handset && m.routable && m.canEarpiece ? `<button class="round ${m.loud && !m.override ? 'white' : 'grey'}" id="spk" title="${esc(t('speaker'))}">${svg(P.speaker)}</button>` : ''}
             <button class="round ${hasLocalVideo ? 'white' : 'grey'}" id="cam" title="${esc(t('cam'))}">${svg(hasLocalVideo ? P.video : P.videoOff)}</button>
             ${hasLocalVideo && m.cameras > 1 ? `<button class="round grey" id="flip" title="${esc(t('flip'))}">${svg(P.flip)}</button>` : ''}
             <button class="round ${hasMic && mic ? 'white' : 'grey'}" id="mic" title="${esc(t('mic'))}" ${hasMic ? '' : 'disabled style="opacity:.35"'}>${svg(mic ? P.micOff : P.mic)}</button>

@@ -94,7 +94,7 @@ Each target has two buttons: a voice call and a video call. During a call you ca
 
 During a call, the **Audio** button lists the microphones and, where the browser allows it, where to listen (earpiece, loudspeaker, headset). A Bluetooth headset such as AirPods is used automatically when it is connected.
 
-On iPhone and iPad, recent iOS versions list the **Earpiece** and the **Loudspeaker**; the call starts on the loudspeaker. If the list is empty, that app or iOS version does not let a web page choose the output: use AirPods, which are picked automatically. To get the usual earpiece / speaker / AirPods choice of a phone call, answer in the Home Assistant app (CallKit), as described above.
+On iPhone and iPad, iOS decides where the sound goes: the loudspeaker, or a connected headset (AirPods, wired), which it picks by itself. A web page cannot choose the earpiece there, so the call screen offers no output choice. Native calls in the Home Assistant app (CallKit) will bring the earpiece. To get the usual earpiece / speaker / AirPods choice of a phone call, answer in the Home Assistant app (CallKit), as described above.
 
 ## SIP phones
 

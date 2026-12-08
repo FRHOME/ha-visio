@@ -58,6 +58,7 @@
   #bar .c { width:clamp(56px,9vw,80px); }
   #bar { gap:clamp(10px,3.5vw,40px); flex-wrap:wrap; }
   #bar .btn { font-size:clamp(12px,1.8vw,16px); gap:6px; }
+  @media (max-width:520px) { #bar { gap:14px; padding-left:8px; padding-right:8px; } #bar .c { width:60px; } #bar .btn { font-size:12px; } }
   .n.on .c { background:#fff; } .n.on svg { fill:#111; }
   #peer { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:radial-gradient(circle at 50% 35%,#1f2937,#000 70%); }
   #peer h1 { margin:0; } #peer .avatar { font-size:clamp(44px,7vw,72px); font-weight:700; }
@@ -356,8 +357,9 @@
       const inputs = all.filter((d) => d.kind === 'audioinput' && real(d));
       // The empty sink id is the default output: the loudspeaker on a phone. On iPhone, picking the
       // receiver's id (the earpiece) is what makes WebKit route the call there.
-      const outputs = 'setSinkId' in HTMLMediaElement.prototype && all.some((d) => d.kind === 'audiooutput' && real(d))
-        ? [{ deviceId: '', label: '' }, ...all.filter((d) => d.kind === 'audiooutput' && real(d))] : [];
+      const named = (d) => d.kind === 'audiooutput' && real(d) && !/^(par d[ée]faut|default)\b/i.test(d.label);
+      const outputs = 'setSinkId' in HTMLMediaElement.prototype && !/iPhone|iPad|iPod/.test(navigator.userAgent) && all.some(named)
+        ? [{ deviceId: '', label: '' }, ...all.filter(named)] : [];
       return { inputs, outputs };
     },
     current(stream) { return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || ''; },
@@ -387,6 +389,7 @@
     },
     // Prefer a headset: at the start of a call, and when one connects. Back to the default mic when it leaves.
     async follow(stream, pcs, known) {
+      if (this.IOS) return false;   // iOS routes headsets itself
       const { inputs } = await this.devices();
       const ids = new Set(inputs.map((d) => d.deviceId));
       const cur = this.current(stream);
@@ -459,6 +462,10 @@
     // The sound output for the remote media element(s): '' is the default (loudspeaker), else the earpiece.
     // Phones only: a computer or a tablet has one output, picked by the system.
     get handset() { return /iPhone|iPod|Android.*Mobile/.test(navigator.userAgent); }
+    // Whether this browser really sends the sound where the page asks. iPhones and iPads do not: iOS
+    // keeps the loudspeaker (or a connected headset) whatever the page picks, so no choice is offered
+    // there; the companion app's native calls (CallKit) are the way to get the earpiece.
+    get routable() { return 'setSinkId' in HTMLMediaElement.prototype && !/iPhone|iPad|iPod/.test(navigator.userAgent); }
     // Whether the call is heard on the loudspeaker, as the speaker button shows it.
     get loud() { return this.speaker || !this.canEarpiece; }
     sink() { return this.override || (this.speaker || !this.receiver ? '' : this.receiver); }
@@ -857,7 +864,8 @@
     $('local').style.transform = media.facing === 'user' ? 'scaleX(-1)' : 'none';
     $('btnCam').classList.toggle('on', !!hasVideo);
     $('btnFlip').hidden = !hasVideo || media.cameras < 2;
-    $('btnSpk').hidden = !media.handset;
+    $('btnSpk').hidden = !(media.handset && media.routable && media.canEarpiece);
+    if (!media.routable) $('btnAudio').hidden = true;
     $('btnSpk').classList.toggle('on', media.loud);
     const mic = localStream && localStream.getAudioTracks()[0];
     $('btnMic').classList.toggle('off', !!mic && !mic.enabled);
@@ -904,7 +912,7 @@
     if (!localStream) { $('btnAudio').hidden = true; return; }
     const { inputs, outputs } = await AudioRoute.devices();
     await media.devices();
-    $('btnAudio').hidden = !media.headset;
+    $('btnAudio').hidden = !(media.routable && (inputs.length > 1 || outputs.length > 1));
   }
   async function audioFollow() {
     if (!localStream || !call) return;
