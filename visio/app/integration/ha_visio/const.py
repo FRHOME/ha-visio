@@ -10,6 +10,9 @@ PLACEHOLDER_IMAGE = Path(__file__).parent / "call.jpg"
 
 CONF_PHONES = "phones"
 CONF_ENDPOINTS = "endpoints"
+# Phones whose app rings `incoming_call` notifications as real calls (CallKit); the others get a regular
+# notification with Answer / Decline, which every companion app shows.
+CONF_CALLKIT = "callkit_phones"
 
 EVENT_INCOMING = "ha_visio_incoming"
 EVENT_ANSWERED = "ha_visio_answered"

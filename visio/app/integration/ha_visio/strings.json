@@ -12,11 +12,13 @@
         "description": "Calls from your contacts ring these phones like a phone call, through the Home Assistant app. Answering carries the call on the phone (lock screen, CarPlay, headphones, Apple Watch).",
         "data": {
           "phones": "Phones to ring",
+          "callkit_phones": "Phones with incoming calls (CallKit)",
           "endpoints": "Only for these screens and people of this home"
         },
         "data_description": {
           "phones": "Notification services of the Home Assistant app (notify.mobile_app_…).",
-          "endpoints": "Leave empty to ring the phones for every call."
+          "endpoints": "Leave empty to ring the phones for every call.",
+          "callkit_phones": "Only phones whose Home Assistant app rings like a real phone call. The others get a notification with Answer and Decline."
         }
       }
     }

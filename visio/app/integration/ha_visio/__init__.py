@@ -60,6 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VisioConfigEntry) -> boo
         raise ConfigEntryNotReady("The HA Visio add-on has not written its address yet")
 
     link = AddonLink(hass, conf["url"], conf["token"])
+    link.slug = str(conf.get("slug") or "")
     ringer = PhoneRinger(hass, entry, link)
     entry.runtime_data = VisioData(link=link, ringer=ringer)
 

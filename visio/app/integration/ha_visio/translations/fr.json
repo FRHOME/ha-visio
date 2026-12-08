@@ -12,11 +12,13 @@
         "description": "Les appels de vos contacts font sonner ces téléphones comme un appel téléphonique, via l'app Home Assistant. En décrochant, l'appel passe sur le téléphone (écran verrouillé, CarPlay, écouteurs, Apple Watch).",
         "data": {
           "phones": "Téléphones à faire sonner",
+          "callkit_phones": "Téléphones avec appels entrants (CallKit)",
           "endpoints": "Seulement pour ces écrans et personnes de cette maison"
         },
         "data_description": {
           "phones": "Services de notification de l'app Home Assistant (notify.mobile_app_…).",
-          "endpoints": "Laisser vide pour faire sonner les téléphones à chaque appel."
+          "endpoints": "Laisser vide pour faire sonner les téléphones à chaque appel.",
+          "callkit_phones": "Seulement les téléphones dont l'app Home Assistant sonne comme un vrai appel. Les autres reçoivent une notification avec Répondre et Refuser."
         }
       }
     }

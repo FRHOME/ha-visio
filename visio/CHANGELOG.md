@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.7
+
+- Phones: a new option, **Phones with incoming calls (CallKit)**, says which phones have a Home Assistant app that rings like a real call. The other phones now get a clear, time-sensitive notification ("Lucas (Toulouse) is calling") with **Answer**, which opens the call in Home Assistant, and **Decline**, instead of a raw `incoming_call` notification.
+- The caller is shown with their home when it differs (a person calling from another home).
+
 ## 0.5.6
 
 - iPhone and iPad: the **Audio** button is always there in a call and offers **Earpiece** and **Loudspeaker** (and connected headsets) where iOS lists them. Picking the earpiece is what makes Safari route a call there.

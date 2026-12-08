@@ -162,7 +162,8 @@ async def install_integration(
     dst = config_dir / "custom_components" / DOMAIN
     await ha.load_slug()
     host = ha.hostname or "localhost"
-    link = {"url": f"http://{host}:{INGRESS_PORT}{PATH}", "token": store.integration_token, "version": VERSION}
+    link = {"url": f"http://{host}:{INGRESS_PORT}{PATH}", "token": store.integration_token, "version": VERSION,
+            "slug": ha.slug or ""}
     changed = _sync_tree(SOURCE_DIR, dst)
     link_file = dst / "addon.json"
     text = json.dumps(link, indent=2)

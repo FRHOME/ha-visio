@@ -79,7 +79,7 @@ With the `phone_calls` option on (default), the add-on also installs a small **H
 
 1. Update the add-on, then restart Home Assistant when the notification asks for it. The integration then adds itself (**Settings → Devices & services → HA Visio**).
 2. Open **HA Visio → Configure**: pick the phones to ring (their `notify.mobile_app_…` services) and, optionally, which of your screens or people a call must target to ring them.
-3. In the companion app, turn on incoming calls (**Settings → Notifications → Incoming calls**). This needs an app version with the `incoming_call` notification support.
+3. Phones whose Home Assistant app supports incoming calls (CallKit) go in **Phones with incoming calls**, and need **Settings → Notifications → Incoming calls** turned on in the app. The other phones get a regular notification: **Answer** opens the call in Home Assistant, **Decline** declines it.
 4. For the phone's microphone to reach the caller, enable **Settings → System → Labs → Two-way audio**. Without it, the phone can see and hear the caller but cannot talk.
 
 When a phone answers, the other screens stop ringing; when a screen answers, the phones stop ringing. Declining or hanging up on the phone ends the call for the caller too.

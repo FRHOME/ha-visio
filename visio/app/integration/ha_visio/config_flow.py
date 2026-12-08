@@ -14,7 +14,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .const import CONF_ENDPOINTS, CONF_PHONES, DOMAIN
+from .const import CONF_CALLKIT, CONF_ENDPOINTS, CONF_PHONES, DOMAIN
 
 
 class VisioConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -55,6 +55,9 @@ class VisioOptionsFlow(OptionsFlow):
             step_id="init",
             data_schema=vol.Schema({
                 vol.Optional(CONF_PHONES, default=current.get(CONF_PHONES, [])): SelectSelector(
+                    SelectSelectorConfig(options=phones, multiple=True, mode=SelectSelectorMode.LIST, custom_value=True)
+                ),
+                vol.Optional(CONF_CALLKIT, default=current.get(CONF_CALLKIT, [])): SelectSelector(
                     SelectSelectorConfig(options=phones, multiple=True, mode=SelectSelectorMode.LIST, custom_value=True)
                 ),
                 vol.Optional(CONF_ENDPOINTS, default=current.get(CONF_ENDPOINTS, [])): SelectSelector(

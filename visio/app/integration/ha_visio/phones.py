@@ -1,7 +1,9 @@
 """Rings the chosen phones when a contact calls, through the Home Assistant companion app.
 
-Each phone gets an `incoming_call` notification naming the contact's camera, so the app rings it as a
-phone call and connects that camera's stream (the call) once it is answered. The notification's tag is
+A phone whose app supports incoming calls (chosen in the options) gets an `incoming_call` notification
+naming the contact's camera, so the app rings it as a phone call (CallKit) and connects that camera's
+stream (the call) once it is answered. The other phones get a regular, time-sensitive notification whose
+Answer opens the call in Home Assistant. The notification's tag is
 `ha_visio-<call id>`: Decline and Hang up come back as `mobile_app_notification_action` events with that
 tag and end the call, and `clear_notification` with it stops the phones ringing once the call is over
 or answered on a screen.
@@ -17,6 +19,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    CONF_CALLKIT,
     CONF_ENDPOINTS,
     CONF_PHONES,
     DOMAIN,
@@ -66,6 +69,19 @@ class PhoneRinger:
     def phones(self) -> list[str]:
         return [str(p) for p in self.entry.options.get(CONF_PHONES, [])]
 
+    @property
+    def callkit(self) -> set[str]:
+        return {str(p) for p in self.entry.options.get(CONF_CALLKIT, [])}
+
+    def _text(self, caller: str) -> dict[str, str]:
+        fr = (self.hass.config.language or "").lower().startswith("fr")
+        return {
+            "title": "Appel vidéo" if fr else "Video call",
+            "message": f"{caller} vous appelle" if fr else f"{caller} is calling",
+            "answer": "Répondre" if fr else "Answer",
+            "decline": "Refuser" if fr else "Decline",
+        }
+
     def _rings_here(self, data: dict[str, Any]) -> bool:
         wanted = set(self.entry.options.get(CONF_ENDPOINTS) or [])
         return not wanted or bool(wanted & set(data.get("endpoints") or []))
@@ -86,19 +102,46 @@ class PhoneRinger:
         if entity_id is None:
             _LOGGER.warning("No camera for contact %s yet: the phones are not rung", contact_id)
             return
-        caller = str(data.get("from") or self.link.contact_name(contact_id))
+        home = self.link.contact_name(contact_id)
+        caller = str(data.get("from") or home)
+        caller = caller[:1].upper() + caller[1:]
+        if home and caller.lower() != home.lower():
+            caller = f"{caller} ({home})"
         self._ringing[call_id] = self.phones
-        await self._notify(self.phones, {
-            "message": "incoming_call",
-            "title": caller,
-            "data": {
-                "tag": f"{TAG_PREFIX}{call_id}",
-                "caller": caller,
-                "video": True,
-                "entity_id": entity_id,
-                "timeout": int(data.get("ring_duration") or 45),
-            },
-        })
+        tag = f"{TAG_PREFIX}{call_id}"
+        timeout = int(data.get("ring_duration") or 45)
+        callkit = [p for p in self.phones if p in self.callkit]
+        others = [p for p in self.phones if p not in self.callkit]
+        if callkit:
+            await self._notify(callkit, {
+                "message": "incoming_call",
+                "title": caller,
+                "data": {"tag": tag, "caller": caller, "video": True, "entity_id": entity_id, "timeout": timeout},
+            })
+        if others:
+            text = self._text(caller)
+            url = f"/hassio/ingress/{self.link.slug}" if getattr(self.link, "slug", "") else "/"
+            await self._notify(others, {
+                "title": text["title"],
+                "message": text["message"],
+                "data": {
+                    "tag": tag,
+                    "group": "ha_visio",
+                    "url": url,
+                    "clickAction": url,
+                    "action_data": {"tag": tag},
+                    "actions": [
+                        {"action": "URI", "title": text["answer"], "uri": url},
+                        {"action": "CALL_DECLINE", "title": text["decline"], "destructive": True},
+                    ],
+                    "push": {"sound": "default", "interruption-level": "time-sensitive"},
+                    "ttl": 0,
+                    "priority": "high",
+                    "channel": "HA Visio",
+                    "importance": "high",
+                    "timeout": timeout,
+                },
+            })
 
     async def _stop_ringing(self, call_id: str) -> None:
         phones = self._ringing.pop(call_id, None)
