@@ -51,6 +51,16 @@ async def main():
         await pa.goto(FA); await pb.goto(FB)
         await pa.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
         await pb.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
+        used = await pa.evaluate("window.__ws")
+        assert "supervisor/ingress/session" in used and not any(u.startswith("supervisor/api") for u in used), used
+        print("  OK   the card uses the ingress commands of current Home Assistant")
+        older = await pa.context.new_page()
+        await older.goto(FA + "?old=1")
+        await older.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
+        used = await older.evaluate("window.__ws")
+        assert "supervisor/api /ingress/session" in used, used
+        print("  OK   the card falls back to the Supervisor API on older Home Assistant")
+        await older.close()
         await pa.screenshot(path=f"{SHOTS}/c1_card_paris.png")
         tb = await pb.locator("ha-visio-card button").all_inner_texts()
         print("Toulouse tablet card buttons:", tb)

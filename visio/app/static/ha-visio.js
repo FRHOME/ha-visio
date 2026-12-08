@@ -12,7 +12,7 @@
 if (!window.__haVisio) {
 window.__haVisio = true;
 
-const VERSION = '0.5.3';
+const VERSION = '0.5.4';
 const SLUG = new URL(import.meta.url).searchParams.get('slug') || '';
 const SENSOR = 'sensor.ha_visio';
 
@@ -170,16 +170,29 @@ class VisioClient extends EventTarget {
     if (!info?.ingress_entry) throw new Error('no ingress entry');
     return info.ingress_entry;
   }
+  // Home Assistant 2026.12+ has dedicated ingress commands, which let any user open an add-on whose panel
+  // is not admin-only; older versions only have the generic Supervisor API.
   async newSession() {
-    const r = await this.hass.callWS({ type: 'supervisor/api', endpoint: '/ingress/session', method: 'post' });
+    let r;
+    try {
+      r = await this.hass.callWS({ type: 'supervisor/ingress/session', slug: SLUG || this.hass.states?.[SENSOR]?.attributes?.addon_slug || '' });
+    } catch (e) {
+      if (e?.code !== 'unknown_command' && e?.code !== 'invalid_format') throw e;
+      r = await this.hass.callWS({ type: 'supervisor/api', endpoint: '/ingress/session', method: 'post' });
+    }
     this.session = r.session;
     document.cookie = `ingress_session=${r.session};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === 'https:' ? ';Secure' : ''}`;
   }
   keepAlive() {
     clearInterval(this.ka);
     this.ka = setInterval(async () => {
-      try { await this.hass.callWS({ type: 'supervisor/api', endpoint: '/ingress/validate_session', method: 'post', data: { session: this.session } }); }
-      catch (e) { try { await this.newSession(); } catch (_) {} }
+      try { await this.hass.callWS({ type: 'supervisor/ingress/validate_session', session: this.session }); }
+      catch (e) {
+        try {
+          if (e?.code !== 'unknown_command') throw e;
+          await this.hass.callWS({ type: 'supervisor/api', endpoint: '/ingress/validate_session', method: 'post', data: { session: this.session } });
+        } catch (_) { try { await this.newSession(); } catch (__) {} }
+      }
     }, 60000);
   }
 
@@ -208,7 +221,7 @@ class VisioClient extends EventTarget {
         setTimeout(() => this.connect(), Math.min(1000 * 2 ** this.retry++, 30000));
       };
     } catch (e) {
-      console.warn('[HA Visio] cannot connect:', e);
+      console.warn('[HA Visio] cannot connect:', e?.message || e?.code || e);
       this.status = 'error'; this.emit();
       setTimeout(() => this.connect(), Math.min(2000 * 2 ** this.retry++, 60000));
     } finally {

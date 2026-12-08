@@ -65,7 +65,7 @@ true;
 
 def launch():
     subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse; mkdir -p {SHOTS}", shell=True)
-    env = {**os.environ, "FAKE_INTEGRATION_VERSION": "0.5.3"}
+    env = {**os.environ, "FAKE_INTEGRATION_VERSION": "0.5.4"}
     for port, log in ((19000, "/tmp/visio-sup-a.log"), (29000, "/tmp/visio-sup-b.log")):
         procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), str(port), log], env=env))
     for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):

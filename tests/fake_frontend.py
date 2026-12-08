@@ -34,10 +34,22 @@ const ha = document.querySelector('home-assistant');
 ha.hass = {
   language: 'fr', locale: { language: 'fr' },
   states: { 'sensor.ha_visio': { state: 'idle', attributes: { ingress_entry: '__ENTRY__' } } },
+  // Home Assistant 2026.12+ by default: dedicated ingress commands, and the generic Supervisor API refused
+  // to a user who is not an admin (like a kiosk tablet). ?old=1 plays an older Home Assistant.
   callWS: async (m) => {
-    window.__ws = (window.__ws || []).concat(m.endpoint);
-    if (m.endpoint === '/ingress/session') return { session: 'sess-' + Math.random().toString(36).slice(2) };
-    if (m.endpoint === '/ingress/validate_session') return {};
+    const old = new URLSearchParams(location.search).has('old');
+    window.__ws = (window.__ws || []).concat(m.type + (m.endpoint ? ' ' + m.endpoint : ''));
+    if (m.type === 'supervisor/ingress/session' || m.type === 'supervisor/ingress/validate_session') {
+      if (old) throw { code: 'unknown_command', message: 'Unknown command.' };
+      if (m.type === 'supervisor/ingress/validate_session') return null;
+      if (m.slug !== 'test_visio') throw { code: 'unauthorized', message: 'Unauthorized' };
+      return { session: 'sess-' + Math.random().toString(36).slice(2) };
+    }
+    if (m.type === 'supervisor/api' && old) {
+      if (m.endpoint === '/ingress/session') return { session: 'sess-' + Math.random().toString(36).slice(2) };
+      if (m.endpoint === '/ingress/validate_session') return {};
+    }
+    if (m.type === 'supervisor/api') throw { code: 'unauthorized', message: 'Unauthorized' };
     throw new Error('unexpected ' + JSON.stringify(m));
   },
 };

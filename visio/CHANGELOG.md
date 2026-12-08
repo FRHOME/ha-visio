@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4
+
+- Dashboard module: works again for users who are not administrators (wall tablets) on Home Assistant 2026.12, which refuses them the generic Supervisor API. It now opens its session with Home Assistant's dedicated ingress commands, and falls back to the old way on older versions.
+
 ## 0.5.3
 
 - A SIP phone shows the contact's name (e.g. "Toulouse") for calls from a contact, and the caller's name for local calls.

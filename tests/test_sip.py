@@ -26,7 +26,7 @@ def ast(cmd):
 
 
 def launch():
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse; mkdir -p {SHOTS} /tmp/visio-paris", shell=True)
+    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse /tmp/visio-sup-a.log /tmp/visio-sup-b.log; mkdir -p {SHOTS} /tmp/visio-paris", shell=True)
     procs.append(subprocess.Popen([os.path.join(HERE, "asterisk", "start.sh")]))
     time.sleep(4)
     with open("/tmp/visio-paris/options.json", "w") as f:
