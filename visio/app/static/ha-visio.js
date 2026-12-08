@@ -23,7 +23,7 @@ const I18N = {
     notRunning: 'HA Visio add-on not reachable', noContacts: 'No contacts yet — pair another Home Assistant in the HA Visio panel.',
     incoming: 'Video call', from: '{0}', calling: 'Calling {0}…', ringing: 'Ringing…', answer: 'Answer', decline: 'Decline',
     cancel: 'Cancel', hangup: 'Hang up', mic: 'Microphone', cam: 'Camera', audio: 'Audio', audioIn: 'Microphone', audioOut: 'Listen on',
-    audioHint: 'On iPhone, pick your AirPods or Bluetooth headset as the microphone: the sound follows it.', shrink: 'Shrink', expand: 'Expand',
+    audioHint: 'Pick the earpiece to hold the phone to your ear, or your AirPods. A Bluetooth headset is used automatically when connected.', speaker: 'Loudspeaker', earpiece: 'Earpiece', noOutput: 'This app does not let a web page choose where the sound goes. Use AirPods, or answer in the Home Assistant app.', shrink: 'Shrink', expand: 'Expand',
     endHangup: 'Call ended', endDeclined: 'Call declined', endMissed: 'No answer', endBusy: 'Busy', endUnavailable: 'Unavailable',
     endOffline: 'Not reachable', endDisconnected: 'Call dropped', endCancelled: 'Call ended', endTaken: 'Answered on another screen',
     unstable: 'Unstable connection…',
@@ -38,7 +38,7 @@ const I18N = {
     notRunning: 'Module HA Visio injoignable', noContacts: 'Aucun contact — appaire un autre Home Assistant dans le panneau HA Visio.',
     incoming: 'Appel vidéo', from: '{0}', calling: 'Appel de {0}…', ringing: 'Ça sonne…', answer: 'Répondre', decline: 'Refuser',
     cancel: 'Annuler', hangup: 'Raccrocher', mic: 'Micro', cam: 'Caméra', audio: 'Audio', audioIn: 'Micro', audioOut: 'Écouter sur',
-    audioHint: 'Sur iPhone, choisis tes AirPods ou ton casque Bluetooth comme micro : le son les suit.', shrink: 'Réduire', expand: 'Agrandir',
+    audioHint: 'Choisis l’écouteur pour téléphoner à l’oreille, ou tes AirPods. Un casque Bluetooth est utilisé automatiquement dès qu’il est connecté.', speaker: 'Haut-parleur', earpiece: 'Écouteur', noOutput: 'Cette app ne laisse pas une page web choisir la sortie du son. Utilise des AirPods, ou réponds dans l’app Home Assistant.', shrink: 'Réduire', expand: 'Agrandir',
     endHangup: 'Appel terminé', endDeclined: 'Appel refusé', endMissed: 'Pas de réponse', endBusy: 'Occupé', endUnavailable: 'Indisponible',
     endOffline: 'Injoignable', endDisconnected: 'Appel coupé', endCancelled: 'Appel terminé', endTaken: 'Répondu sur un autre écran',
     unstable: 'Connexion instable…',
@@ -125,7 +125,10 @@ const AudioRoute = {
     const all = await navigator.mediaDevices.enumerateDevices();
     const real = (d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
     const inputs = all.filter((d) => d.kind === 'audioinput' && real(d));
-    const outputs = 'setSinkId' in HTMLMediaElement.prototype ? all.filter((d) => d.kind === 'audiooutput' && real(d)) : [];
+    // The empty sink id is the default output: the loudspeaker on a phone. On iPhone, picking the
+    // receiver's id (the earpiece) is what makes WebKit route the call there.
+    const outputs = 'setSinkId' in HTMLMediaElement.prototype && all.some((d) => d.kind === 'audiooutput' && real(d))
+      ? [{ deviceId: '', label: '' }, ...all.filter((d) => d.kind === 'audiooutput' && real(d))] : [];
     return { inputs, outputs };
   },
   current(stream) { return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || ''; },
@@ -166,7 +169,12 @@ const AudioRoute = {
     if (target) { await this.useInput(stream, target, pcs).catch(() => {}); return true; }
     return false;
   },
-  name(d, i, kind) { return d.label || `${kind} ${i + 1}`; },
+  IOS: /iPhone|iPad|iPod/.test(navigator.userAgent),
+  name(d, i, kind, speaker, earpiece) {
+    if (d.deviceId === '' && speaker) return speaker;
+    if (earpiece && d.kind === 'audiooutput' && /receiver|r[ée]cepteur|^iphone$/i.test(d.label)) return earpiece;
+    return d.label || `${kind} ${i + 1}`;
+  },
 };
 
 // A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
@@ -608,7 +616,7 @@ class VisioOverlay extends HTMLElement {
           <div class="bar">
             <button class="round ${hasMic && mic ? 'white' : 'grey'}" id="mic" title="${esc(t('mic'))}" ${hasMic ? '' : 'disabled style="opacity:.35"'}>${svg(mic ? P.micOff : P.mic)}</button>
             <button class="round ${hasLocalVideo && cam ? 'white' : 'grey'}" id="cam" title="${esc(t('cam'))}" ${hasLocalVideo ? '' : 'disabled style="opacity:.35"'}>${svg(cam ? P.videoOff : P.video)}</button>
-            ${client.audio.inputs.length > 1 || client.audio.outputs.length > 1 ? `<button class="round ${client.audio.open ? 'white' : 'grey'}" id="audio" title="${esc(t('audio'))}">${svg(P.speaker)}</button>` : ''}
+            ${client.audio.inputs.length > 1 || client.audio.outputs.length > 1 || (AudioRoute.IOS && client.local) ? `<button class="round ${client.audio.open ? 'white' : 'grey'}" id="audio" title="${esc(t('audio'))}">${svg(P.speaker)}</button>` : ''}
             <button class="round grey" id="shrink" title="${esc(t('shrink'))}">${svg(P.shrink)}</button>
             <button class="round red" id="hangup" title="${esc(t('hangup'))}">${svg(P.hangup)}</button>
           </div>
@@ -656,8 +664,8 @@ class VisioOverlay extends HTMLElement {
     const row = (attr, id, label, on) => `<button ${attr}="${esc(id)}"><span class="ck">${on ? '✓' : ''}</span>${esc(label)}</button>`;
     return `<div class="amenu">
       ${inputs.length > 1 ? `<h4>${esc(t('audioIn'))}</h4>` + inputs.map((d, i) => row('data-in', d.deviceId, AudioRoute.name(d, i, t('audioIn')), d.deviceId === cur)).join('') : ''}
-      ${outputs.length > 1 ? `<h4>${esc(t('audioOut'))}</h4>` + outputs.map((d, i) => row('data-out', d.deviceId, AudioRoute.name(d, i, t('audioOut')), d.deviceId === output)).join('') : ''}
-      ${/iPhone|iPad/.test(navigator.userAgent) ? `<p>${esc(t('audioHint'))}</p>` : ''}
+      ${outputs.length > 1 ? `<h4>${esc(t('audioOut'))}</h4>` + outputs.map((d, i) => row('data-out', d.deviceId, AudioRoute.name(d, i, t('audioOut'), t('speaker'), t('earpiece')), d.deviceId === output)).join('') : ''}
+      ${AudioRoute.IOS ? `<p>${esc(t(outputs.length > 1 ? 'audioHint' : 'noOutput'))}</p>` : ''}
     </div>`;
   }
   draggable(win) {

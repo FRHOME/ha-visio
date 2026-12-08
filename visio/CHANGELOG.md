@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6
+
+- iPhone and iPad: the **Audio** button is always there in a call and offers **Earpiece** and **Loudspeaker** (and connected headsets) where iOS lists them. Picking the earpiece is what makes Safari route a call there.
+- The loudspeaker (default output) is now listed next to the other outputs everywhere.
+
 ## 0.5.5
 
 - In a call, a new **Audio** button (call page and dashboard module) lists the microphones and, where the browser can route sound (Chrome, Edge, Android), the outputs: earpiece, loudspeaker, AirPods or another headset.

@@ -90,7 +90,7 @@ The phone receives the caller's camera and microphone directly from the caller's
 
 During a call, the **Audio** button lists the microphones and, where the browser allows it, where to listen (earpiece, loudspeaker, headset). A Bluetooth headset such as AirPods is used automatically when it is connected.
 
-In Safari on iPhone and iPad, a web page cannot pick the earpiece or the loudspeaker: the sound follows the microphone in use, so choose your AirPods as the microphone to hear the call in them. To get the usual earpiece / speaker / AirPods choice of a phone call, answer in the Home Assistant app (CallKit), as described above.
+On iPhone and iPad, recent iOS versions list the **Earpiece** and the **Loudspeaker**; the call starts on the loudspeaker. If the list is empty, that app or iOS version does not let a web page choose the output: use AirPods, which are picked automatically. To get the usual earpiece / speaker / AirPods choice of a phone call, answer in the Home Assistant app (CallKit), as described above.
 
 ## SIP phones
 

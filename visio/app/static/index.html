@@ -172,7 +172,7 @@
   const I18N = {
     en: {
       settings: 'Settings', cancel: 'Cancel', decline: 'Decline', accept: 'Answer', mic: 'Mic', camera: 'Camera', hangup: 'Hang up',
-      audio: 'Audio', audioIn: 'Microphone', audioOut: 'Listen on', audioHint: 'On iPhone, pick your AirPods or Bluetooth headset as the microphone: the sound follows it.',
+      audio: 'Audio', audioIn: 'Microphone', audioOut: 'Listen on', audioHint: 'Pick the earpiece to hold the phone to your ear, or your AirPods. A Bluetooth headset is used automatically when connected.', speaker: 'Loudspeaker', earpiece: 'Earpiece', noOutput: 'This app does not let a web page choose where the sound goes. Use AirPods, or answer in the Home Assistant app.',
       callEveryone: 'Everyone', offline: 'Offline', online: 'Online', noContacts: 'No contacts yet.', noContactsAdmin: 'Open the settings (⚙️) to pair another Home Assistant.',
       noTargets: 'Nothing to call on this Home Assistant.', calling: 'Calling {0}…', ringingThere: 'Ringing…', connecting: 'Connecting…',
       incoming: '{0} is calling', incomingFrom: 'Video call · {0}',
@@ -210,7 +210,7 @@
     },
     fr: {
       settings: 'Réglages', cancel: 'Annuler', decline: 'Refuser', accept: 'Répondre', mic: 'Micro', camera: 'Caméra', hangup: 'Raccrocher',
-      audio: 'Audio', audioIn: 'Micro', audioOut: 'Écouter sur', audioHint: 'Sur iPhone, choisis tes AirPods ou ton casque Bluetooth comme micro : le son les suit.',
+      audio: 'Audio', audioIn: 'Micro', audioOut: 'Écouter sur', audioHint: 'Choisis l’écouteur pour téléphoner à l’oreille, ou tes AirPods. Un casque Bluetooth est utilisé automatiquement dès qu’il est connecté.', speaker: 'Haut-parleur', earpiece: 'Écouteur', noOutput: 'Cette app ne laisse pas une page web choisir la sortie du son. Utilise des AirPods, ou réponds dans l’app Home Assistant.',
       callEveryone: 'Tout le monde', offline: 'Hors ligne', online: 'En ligne', noContacts: 'Aucun contact pour l\'instant.', noContactsAdmin: 'Ouvre les réglages (⚙️) pour appairer un autre Home Assistant.',
       noTargets: 'Rien à appeler sur ce Home Assistant.', calling: 'Appel de {0}…', ringingThere: 'Ça sonne…', connecting: 'Connexion…',
       incoming: '{0} vous appelle', incomingFrom: 'Appel vidéo · {0}',
@@ -337,7 +337,10 @@
       const all = await navigator.mediaDevices.enumerateDevices();
       const real = (d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
       const inputs = all.filter((d) => d.kind === 'audioinput' && real(d));
-      const outputs = 'setSinkId' in HTMLMediaElement.prototype ? all.filter((d) => d.kind === 'audiooutput' && real(d)) : [];
+      // The empty sink id is the default output: the loudspeaker on a phone. On iPhone, picking the
+      // receiver's id (the earpiece) is what makes WebKit route the call there.
+      const outputs = 'setSinkId' in HTMLMediaElement.prototype && all.some((d) => d.kind === 'audiooutput' && real(d))
+        ? [{ deviceId: '', label: '' }, ...all.filter((d) => d.kind === 'audiooutput' && real(d))] : [];
       return { inputs, outputs };
     },
     current(stream) { return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || ''; },
@@ -378,7 +381,12 @@
       if (target) { await this.useInput(stream, target, pcs).catch(() => {}); return true; }
       return false;
     },
-    name(d, i, kind) { return d.label || `${kind} ${i + 1}`; },
+    IOS: /iPhone|iPad|iPod/.test(navigator.userAgent),
+    name(d, i, kind, speaker, earpiece) {
+      if (d.deviceId === '' && speaker) return speaker;
+      if (earpiece && d.kind === 'audiooutput' && /receiver|r[ée]cepteur|^iphone$/i.test(d.label)) return earpiece;
+      return d.label || `${kind} ${i + 1}`;
+    },
   };
   // A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
   async function settled(pc, remoteSdp) {
@@ -696,7 +704,7 @@
   async function audioRefresh() {
     if (!localStream) { $('btnAudio').hidden = true; return; }
     const { inputs, outputs } = await AudioRoute.devices();
-    $('btnAudio').hidden = inputs.length < 2 && outputs.length < 2;
+    $('btnAudio').hidden = inputs.length < 2 && outputs.length < 2 && !AudioRoute.IOS;
   }
   async function audioFollow() {
     if (!localStream || !call) return;
@@ -716,11 +724,11 @@
         audioMenu();
       })) : []),
       outputs.length > 1 ? h('h4', { text: t('audioOut') }) : null,
-      ...(outputs.length > 1 ? outputs.map((d, i) => row(AudioRoute.name(d, i, t('audioOut')), d.deviceId === (AudioRoute.output || ''), async () => {
+      ...(outputs.length > 1 ? outputs.map((d, i) => row(AudioRoute.name(d, i, t('audioOut'), t('speaker'), t('earpiece')), d.deviceId === (AudioRoute.output || ''), async () => {
         await AudioRoute.useOutput(d.deviceId, [$('remote')]);
         audioMenu();
       })) : []),
-      /iPhone|iPad/.test(navigator.userAgent) ? h('p', { text: t('audioHint') }) : null,
+      AudioRoute.IOS ? h('p', { text: t(outputs.length > 1 ? 'audioHint' : 'noOutput') }) : null,
     );
     m.hidden = false;
   }
