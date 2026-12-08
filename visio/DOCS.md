@@ -86,6 +86,10 @@ When a phone answers, the other screens stop ringing; when a screen answers, the
 
 The phone receives the caller's camera and microphone directly from the caller's browser, like a screen does. It goes through your own Home Assistant only for signalling.
 
+### Voice and video calls
+
+Each target has two buttons: a voice call and a video call. During a call you can turn the camera on or off, flip between the front and back cameras (phones), mute the microphone, and switch between the earpiece and the loudspeaker (phones). A voice call starts on the earpiece, a video call on the loudspeaker.
+
 ### Sound on phones and headsets
 
 During a call, the **Audio** button lists the microphones and, where the browser allows it, where to listen (earpiece, loudspeaker, headset). A Bluetooth headset such as AirPods is used automatically when it is connected.

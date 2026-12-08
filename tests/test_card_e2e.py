@@ -62,13 +62,13 @@ async def main():
         print("  OK   the card falls back to the Supervisor API on older Home Assistant")
         await older.close()
         await pa.screenshot(path=f"{SHOTS}/c1_card_paris.png")
-        tb = await pb.locator("ha-visio-card button").all_inner_texts()
+        tb = await pb.locator("ha-visio-card .pill").all_inner_texts()
         print("Toulouse tablet card buttons:", tb)
         assert "Tablette" not in [x.strip() for x in tb], "the tablet must not list itself"
-        print("Paris card buttons:", await pa.locator("ha-visio-card button").all_inner_texts())
+        print("Paris card buttons:", await pa.locator("ha-visio-card .pill").all_inner_texts())
 
         print("Call Paris → Toulouse tablet")
-        await pa.locator("ha-visio-card button", has_text="Tablette").click()
+        await pa.locator("ha-visio-card .pill", has_text="Tablette").locator("button.kind").last.click()
         await pb.locator("ha-visio-overlay #answer").wait_for(timeout=8000)
         await pa.locator("ha-visio-overlay .banner").wait_for()
         await asyncio.sleep(0.6)
@@ -96,7 +96,7 @@ async def main():
 
         print("Call Toulouse → Paris (Lucas), declined")
         await asyncio.sleep(3.2)
-        await pb.locator("ha-visio-card button", has_text="Lucas").click()
+        await pb.locator("ha-visio-card .pill", has_text="Lucas").locator("button.kind").last.click()
         await pa.locator("ha-visio-overlay #decline").wait_for(timeout=8000)
         print("Paris banner:", (await pa.locator("ha-visio-overlay .who").inner_text()).replace("\n", " / "))
         await pa.locator("ha-visio-overlay #decline").click()

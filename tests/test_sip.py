@@ -113,7 +113,7 @@ async def main():
         for pg in (pa, pb):
             pg.on("pageerror", lambda e: errors.append(str(e)))
         await pa.goto(A + "/"); await pb.goto(B + "/")
-        await pb.wait_for_selector(".target:not([disabled])")
+        await pb.wait_for_selector(".target:not(.dim) .kind")
 
         print("Settings: add a SIP phone from the page")
         await pa.click("#btnSettings")
@@ -129,7 +129,7 @@ async def main():
         await pa.click("#btnBack")
 
         print("Toulouse tablet calls the Echo in Paris")
-        await pb.locator(".target", has_text="Echo Salon").click()
+        await pb.locator(".target", has_text="Echo Salon").locator(".kind").last.click()
         await pb.wait_for_selector("#call.on", timeout=15000)
         check(True, "the phone picked up and the call is active")
         await audio_flows(pb, "the tablet hears the phone")
@@ -141,7 +141,7 @@ async def main():
         await pb.wait_for_selector("#home.on", timeout=8000)
 
         print("Busy phone")
-        await pb.locator(".target", has_text="Phone busy").click()
+        await pb.locator(".target", has_text="Phone busy").locator(".kind").last.click()
         await pb.wait_for_selector("#end.on", timeout=10000)
         check("Occup" in await pb.locator("#endTitle").inner_text(), "a busy phone shows busy")
         await pb.wait_for_selector("#home.on", timeout=8000)
@@ -175,8 +175,8 @@ async def main():
         answers = lambda: open("/tmp/visio-sup-a.log").read().count("services/esphome/echo_salon_phone_answer")
         check(answers() == 0, "a call from Toulouse does not drop in")
         print("Paris calls its own Echo, the phone hangs up")
-        await pa.wait_for_selector(".target:not([disabled])")
-        await pa.locator(".target", has_text="Echo Salon").click()
+        await pa.wait_for_selector(".target:not(.dim) .kind")
+        await pa.locator(".target", has_text="Echo Salon").locator(".kind").last.click()
         await pa.wait_for_selector("#call.on", timeout=15000)
         await audio_flows(pa, "Paris hears its phone")
         check(answers() == 1, "Lucas calling drops in: the answer action is called once")
@@ -201,7 +201,7 @@ async def main():
         card.on("pageerror", lambda e: errors.append(str(e)))
         await card.goto("http://127.0.0.1:28300/")
         await card.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
-        await card.locator("ha-visio-card button", has_text="Echo Salon").click()
+        await card.locator("ha-visio-card .pill", has_text="Echo Salon").locator("button.kind").last.click()
         await card.locator("ha-visio-overlay #hangup").wait_for(timeout=15000)
         await asyncio.sleep(2)
         await audio_flows(card, "the dashboard hears the phone")

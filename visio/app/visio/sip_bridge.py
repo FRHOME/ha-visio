@@ -221,7 +221,7 @@ class SipBridge:
             return
         caller = SipCaller(self, dialog, caller_ep)
         dialog.on_end = lambda why, c=caller: self._caller_hung_up(c)
-        await self.calls.place_call(caller, *target)
+        await self.calls.place_call(caller, *target, video=False)
 
     async def _caller_hung_up(self, caller: SipCaller) -> None:
         if caller.call_id:

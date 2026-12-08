@@ -15,6 +15,7 @@ timeout; the caller side keeps a safety timeout in case the peer never answers.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 import uuid
@@ -85,6 +86,7 @@ class Call:
     started: float = field(default_factory=time.time)
     answered: float = 0.0
     caller_endpoints: set[str] = field(default_factory=set)   # local call: the caller's own endpoints
+    video: bool = True                  # the caller asked for a video call (else audio, camera off)
 
 
 class CallManager:
@@ -220,9 +222,15 @@ class CallManager:
 
     async def from_client(self, client: Client, msg: dict) -> None:
         kind = msg.get("type")
+        if kind == "diag":
+            # What a browser offers for calls (outputs, cameras): helps support phones we cannot test here.
+            data = msg.get("data") if isinstance(msg.get("data"), dict) else {}
+            log.info("Device report from %s: %s", client.display, json.dumps(data, ensure_ascii=False)[:1500])
+            return
         call = self.calls.get(str(msg.get("call", "")))
         if kind == "call":
-            await self.place_call(client, str(msg.get("contact", "")), str(msg.get("endpoint", "*")))
+            await self.place_call(client, str(msg.get("contact", "")), str(msg.get("endpoint", "*")),
+                                  video=msg.get("video") is not False)
         elif call is None:
             if kind in ("accept", "decline", "hangup"):
                 await client.send({"type": "ended", "call": msg.get("call"), "reason": "cancelled"})
@@ -240,7 +248,7 @@ class CallManager:
             assert self.peers
             await self.send_peer(call.peer_id, {"type": "call.signal", "call": call.id, "data": msg.get("data")})
 
-    async def place_call(self, client: Client, contact_id: str, endpoint: str) -> None:
+    async def place_call(self, client: Client, contact_id: str, endpoint: str, video: bool = True) -> None:
         assert self.peers
         if contact_id == LOCAL:
             contact = {"name": self.peers.my_name, "remote_endpoints": self.contacts_view()[0]["endpoints"] if self.store.endpoints else []}
@@ -261,12 +269,12 @@ class CallManager:
             return
         call = Call(
             id=uuid.uuid4().hex, peer_id=contact_id, direction="out",
-            remote_name=remote["name"] if remote else contact["name"], client=client,
+            remote_name=remote["name"] if remote else contact["name"], client=client, video=video,
         )
         self.calls[call.id] = call
         client.call_id = call.id
         ok = await self.send_peer(contact_id, {
-            "type": "call.invite", "call": call.id, "endpoint": endpoint,
+            "type": "call.invite", "call": call.id, "endpoint": endpoint, "video": video,
             "from": {"name": self._caller_label(client), "instance": self.peers.my_name},
         })
         if not ok:
@@ -367,7 +375,7 @@ class CallManager:
         sender = msg.get("from") if isinstance(msg.get("from"), dict) else {}
         name = str(sender.get("name") or contact["name"])[:60]
         call = Call(id=call_id, peer_id=peer_id, direction="in", remote_name=name, targets=[e["id"] for e in free],
-                    caller_endpoints=set(caller.endpoints) if caller else set())
+                    caller_endpoints=set(caller.endpoints) if caller else set(), video=msg.get("video") is not False)
         self.calls[call_id] = call
         log.info("Incoming call from %s (%s) → %s", name, contact["name"], ", ".join(e["name"] for e in free))
         for ep in free:
@@ -384,12 +392,13 @@ class CallManager:
         await self.ha.fire_event("ha_visio_incoming", {
             "call_id": call_id, "from": name, "contact": contact["name"], "contact_id": peer_id,
             "endpoints": [e["name"] for e in free], "endpoint_ids": call.targets,
-            "ring_duration": self.ring_duration,
+            "ring_duration": self.ring_duration, "video": call.video,
         })
         await self.publish()
 
     def _incoming_msg(self, call: Call) -> dict:
-        return {"type": "incoming", "call": call.id, "from": call.remote_name, "contact": self.contact_name(call.peer_id)}
+        return {"type": "incoming", "call": call.id, "from": call.remote_name, "contact": self.contact_name(call.peer_id),
+                "video": call.video}
 
     async def peer_down(self, peer_id: str) -> None:
         """A peer link dropped: ringing calls cannot complete. Active media keeps flowing."""

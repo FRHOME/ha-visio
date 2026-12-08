@@ -55,7 +55,19 @@
   #remote { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; }
   #local { position:absolute; right:16px; top:16px; width:clamp(110px,22vw,220px); aspect-ratio:3/4; object-fit:cover; border-radius:14px; border:2px solid rgba(255,255,255,.3); transform:scaleX(-1); background:#222; }
   #bar { position:absolute; left:0; right:0; bottom:0; padding:22px 0 calc(22px + env(safe-area-inset-bottom)); display:flex; justify-content:center; gap:clamp(24px,6vw,60px); background:linear-gradient(transparent,rgba(0,0,0,.65)); }
-  #bar .c { width:clamp(64px,10vw,86px); }
+  #bar .c { width:clamp(56px,9vw,80px); }
+  #bar { gap:clamp(10px,3.5vw,40px); flex-wrap:wrap; }
+  #bar .btn { font-size:clamp(12px,1.8vw,16px); gap:6px; }
+  .n.on .c { background:#fff; } .n.on svg { fill:#111; }
+  #peer { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:radial-gradient(circle at 50% 35%,#1f2937,#000 70%); }
+  #peer h1 { margin:0; } #peer .avatar { font-size:clamp(44px,7vw,72px); font-weight:700; }
+  .target { flex-wrap:nowrap; }
+  .target .lbl { display:flex; align-items:center; gap:10px; flex:1; }
+  .target .kind { border:0; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--ok); flex:none; cursor:pointer; }
+  .target .kind.audio { background:var(--acc); }
+  .target .kind svg { width:22px; height:22px; fill:#fff; }
+  .target .kind:disabled { opacity:.4; }
+  .target.dim { opacity:.5; }
   [hidden] { display:none !important; }
   #audioMenu { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(150px + env(safe-area-inset-bottom)); min-width:min(320px,90vw); max-width:92vw; background:rgba(28,28,30,.96); border-radius:18px; padding:8px; z-index:5; box-shadow:0 10px 30px rgba(0,0,0,.5); }
   #audioMenu h4 { margin:8px 12px 4px; font-size:13px; font-weight:600; color:#aaa; text-transform:uppercase; letter-spacing:.04em; }
@@ -138,7 +150,8 @@
   <p class="sub" id="inSub"></p>
   <div class="row">
     <button class="btn r" id="btnDecline"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1a1 1 0 0 1 0-1.4C3.4 8.8 7.5 7 12 7s8.6 1.8 11.7 4.7c.4.4.4 1 0 1.4l-2.4 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg></span><span data-t="decline"></span></button>
-    <button class="btn g" id="btnAccept"><span class="c"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></span><span data-t="accept"></span></button>
+    <button class="btn n" id="btnAcceptAudio" hidden><span class="c"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></span><span data-t="answerAudio"></span></button>
+    <button class="btn g" id="btnAccept"><span class="c" id="acceptIcon"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></span><span data-t="accept"></span></button>
   </div>
 </section>
 
@@ -152,15 +165,18 @@
 <!-- In call -->
 <section class="screen" id="call">
   <video id="remote" autoplay playsinline></video>
+  <div id="peer"><div class="avatar" id="peerInitial"></div><h1 id="peerName"></h1><p class="sub" id="peerSub"></p></div>
   <video id="local" autoplay playsinline muted></video>
   <div id="timer">00:00</div>
   <div id="net"></div>
   <div id="audioMenu" hidden></div>
   <div id="bar">
-    <button class="btn n" id="btnMic"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></span><span data-t="mic"></span></button>
-    <button class="btn r" id="btnHang"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1a1 1 0 0 1 0-1.4C3.4 8.8 7.5 7 12 7s8.6 1.8 11.7 4.7c.4.4.4 1 0 1.4l-2.4 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg></span><span data-t="hangup"></span></button>
-    <button class="btn n" id="btnAudio" hidden><span class="c"><svg viewBox="0 0 24 24"><path d="M14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6zM16.5 12A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM3 9v6h4l5 5V4L7 9H3z"/></svg></span><span data-t="audio"></span></button>
+    <button class="btn n" id="btnSpk"><span class="c"><svg viewBox="0 0 24 24"><path d="M14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6zM16.5 12A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM3 9v6h4l5 5V4L7 9H3z"/></svg></span><span data-t="speaker"></span></button>
     <button class="btn n" id="btnCam"><span class="c"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></span><span data-t="camera"></span></button>
+    <button class="btn n" id="btnFlip" hidden><span class="c"><svg viewBox="0 0 24 24"><path d="M20 5h-3.2L15 3H9L7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 13a5 5 0 0 1-4.9-4H5l3-3 3 3H9.1A3 3 0 0 0 15 13h2a5 5 0 0 1-5 5zm4-6-3-3h1.9A3 3 0 0 0 9 11H7a5 5 0 0 1 9.9-1H19l-3 3z"/></svg></span><span data-t="flip"></span></button>
+    <button class="btn n" id="btnMic"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></span><span data-t="mic"></span></button>
+    <button class="btn n" id="btnAudio" hidden><span class="c"><svg viewBox="0 0 24 24"><path d="M12 1a9 9 0 0 0-9 9v7a3 3 0 0 0 3 3h3v-8H5v-2a7 7 0 0 1 14 0v2h-4v8h3a3 3 0 0 0 3-3v-7a9 9 0 0 0-9-9z"/></svg></span><span data-t="audio"></span></button>
+    <button class="btn r" id="btnHang"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1a1 1 0 0 1 0-1.4C3.4 8.8 7.5 7 12 7s8.6 1.8 11.7 4.7c.4.4.4 1 0 1.4l-2.4 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg></span><span data-t="hangup"></span></button>
   </div>
 </section>
 
@@ -172,10 +188,10 @@
   const I18N = {
     en: {
       settings: 'Settings', cancel: 'Cancel', decline: 'Decline', accept: 'Answer', mic: 'Mic', camera: 'Camera', hangup: 'Hang up',
-      audio: 'Audio', audioIn: 'Microphone', audioOut: 'Listen on', audioHint: 'Pick the earpiece to hold the phone to your ear, or your AirPods. A Bluetooth headset is used automatically when connected.', speaker: 'Loudspeaker', earpiece: 'Earpiece', noOutput: 'This app does not let a web page choose where the sound goes. Use AirPods, or answer in the Home Assistant app.',
+      audio: 'Headset', speaker: 'Speaker', flip: 'Flip', answerAudio: 'Audio', callAudio: 'Voice call', callVideo: 'Video call', incomingAudio: 'Voice call from {0}', incomingVideo: 'Video call from {0}', noEarpiece: 'This browser always plays calls on the loudspeaker. Use AirPods, or answer in the Home Assistant app.', audioIn: 'Microphone', audioOut: 'Listen on', audioHint: 'Pick the earpiece to hold the phone to your ear, or your AirPods. A Bluetooth headset is used automatically when connected.', loudspeaker: 'Loudspeaker', earpiece: 'Earpiece', noOutput: 'This app does not let a web page choose where the sound goes. Use AirPods, or answer in the Home Assistant app.',
       callEveryone: 'Everyone', offline: 'Offline', online: 'Online', noContacts: 'No contacts yet.', noContactsAdmin: 'Open the settings (⚙️) to pair another Home Assistant.',
       noTargets: 'Nothing to call on this Home Assistant.', calling: 'Calling {0}…', ringingThere: 'Ringing…', connecting: 'Connecting…',
-      incoming: '{0} is calling', incomingFrom: 'Video call · {0}',
+      incoming: '{0} is calling', incomingFrom: '{0}',
       endHangup: 'Call ended', endDeclined: 'Call declined', endMissed: 'No answer', endBusy: 'Busy', endUnavailable: 'Unavailable',
       endOffline: 'Not reachable', endDisconnected: 'Call dropped', endCancelled: 'Call ended', endTaken: 'Answered on another screen',
       missedSub: 'Try again later.', unstable: 'Unstable connection…', lost: 'Connection lost',
@@ -210,10 +226,10 @@
     },
     fr: {
       settings: 'Réglages', cancel: 'Annuler', decline: 'Refuser', accept: 'Répondre', mic: 'Micro', camera: 'Caméra', hangup: 'Raccrocher',
-      audio: 'Audio', audioIn: 'Micro', audioOut: 'Écouter sur', audioHint: 'Choisis l’écouteur pour téléphoner à l’oreille, ou tes AirPods. Un casque Bluetooth est utilisé automatiquement dès qu’il est connecté.', speaker: 'Haut-parleur', earpiece: 'Écouteur', noOutput: 'Cette app ne laisse pas une page web choisir la sortie du son. Utilise des AirPods, ou réponds dans l’app Home Assistant.',
+      audio: 'Casque', speaker: 'Haut-parleur', flip: 'Retourner', answerAudio: 'Audio', callAudio: 'Appel audio', callVideo: 'Appel vidéo', incomingAudio: 'Appel audio de {0}', incomingVideo: 'Appel vidéo de {0}', noEarpiece: 'Ce navigateur joue toujours les appels sur le haut-parleur. Utilise des AirPods, ou réponds dans l’app Home Assistant.', audioIn: 'Micro', audioOut: 'Écouter sur', audioHint: 'Choisis l’écouteur pour téléphoner à l’oreille, ou tes AirPods. Un casque Bluetooth est utilisé automatiquement dès qu’il est connecté.', loudspeaker: 'Haut-parleur', earpiece: 'Écouteur', noOutput: 'Cette app ne laisse pas une page web choisir la sortie du son. Utilise des AirPods, ou réponds dans l’app Home Assistant.',
       callEveryone: 'Tout le monde', offline: 'Hors ligne', online: 'En ligne', noContacts: 'Aucun contact pour l\'instant.', noContactsAdmin: 'Ouvre les réglages (⚙️) pour appairer un autre Home Assistant.',
       noTargets: 'Rien à appeler sur ce Home Assistant.', calling: 'Appel de {0}…', ringingThere: 'Ça sonne…', connecting: 'Connexion…',
-      incoming: '{0} vous appelle', incomingFrom: 'Appel vidéo · {0}',
+      incoming: '{0} vous appelle', incomingFrom: '{0}',
       endHangup: 'Appel terminé', endDeclined: 'Appel refusé', endMissed: 'Pas de réponse', endBusy: 'Occupé', endUnavailable: 'Indisponible',
       endOffline: 'Injoignable', endDisconnected: 'Appel coupé', endCancelled: 'Appel terminé', endTaken: 'Répondu sur un autre écran',
       missedSub: 'Réessaie plus tard.', unstable: 'Connexion instable…', lost: 'Connexion perdue',
@@ -282,7 +298,8 @@
   let S = null;            // /api/state
   let ws, retry = 0;
   let call = null;         // { id, dir: 'out'|'in', label }
-  let pc, localStream, pendingIce = [], ringCtx, ringTimer, clock, t0;
+  let remoteCam = null;   // the other side's camera, as it tells us (null: not told, older version)
+  let pc, localStream, remoteStream = null, pendingIce = [], ringCtx, ringTimer, clock, t0;
   let phone = null;   // PhoneSessions, when the callee answered on a phone
   // A call answered on a phone, through the Home Assistant app and the HA Visio integration. The phone
   // opens one WebRTC connection per direction, as it does for any camera, and makes the offers itself:
@@ -388,6 +405,137 @@
       return d.label || `${kind} ${i + 1}`;
     },
   };
+  // The local side of a call, like a phone app: an audio call starts on the earpiece with the camera off,
+  // a video call on the loudspeaker with the front camera. The camera can be turned on, off or flipped
+  // during the call without renegotiating: every connection keeps a video sender whose track is swapped.
+  class CallMedia {
+    constructor() { this.reset(); }
+    reset() {
+      this.stream = null; this.facing = 'user'; this.video = false; this.speaker = true;
+      this.cameras = 0; this.receiver = ''; this.canEarpiece = false; this.override = '';
+    }
+    camera() { return { facingMode: { ideal: this.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }; }
+    // Opens the microphone, and the camera for a video call. Returns a note key when something is missing.
+    async open(video) {
+      this.reset();
+      let note = null, stream = null, err = null;
+      if (!navigator.mediaDevices || !window.isSecureContext) note = 'needHttps';
+      else {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+        const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+        const tries = video ? [{ audio, video: this.camera() }, { audio }, { video: this.camera() }] : [{ audio }];
+        for (const c of tries) {
+          try { stream = await navigator.mediaDevices.getUserMedia(c); break; }
+          catch (e) { err = e; if (e.name === 'NotAllowedError' || e.name === 'SecurityError') break; }
+        }
+        if (!stream) note = { NotAllowedError: 'needPerm', SecurityError: 'needPerm', NotReadableError: 'busyDevice', AbortError: 'busyDevice' }[err?.name] || 'noDevice';
+        else if (video && !stream.getVideoTracks().length) note = 'noCam';
+      }
+      this.stream = stream || new MediaStream();
+      this.video = this.stream.getVideoTracks().length > 0;
+      this.speaker = this.video;
+      await this.devices();
+      return note;
+    }
+    async devices() {
+      const all = navigator.mediaDevices?.enumerateDevices ? await navigator.mediaDevices.enumerateDevices().catch(() => []) : [];
+      this.cameras = all.filter((d) => d.kind === 'videoinput').length;
+      const sink = 'setSinkId' in HTMLMediaElement.prototype;
+      const rx = all.find((d) => d.kind === 'audiooutput' && /receiver|earpiece|[ée]couteur|r[ée]cepteur|^iphone$/i.test(d.label)
+        && !/speaker|haut-parleur/i.test(d.label));
+      this.receiver = sink && rx ? rx.deviceId : '';
+      this.canEarpiece = !!this.receiver;
+      return all;
+    }
+    // What the browser offers, sent to the add-on log once per call to see what a phone allows.
+    async report() {
+      const all = await this.devices();
+      return {
+        ua: navigator.userAgent, sinkId: 'setSinkId' in HTMLMediaElement.prototype, audioSession: navigator.audioSession?.type ?? null,
+        devices: all.map((d) => `${d.kind}:${d.label || '?'}`), earpiece: this.canEarpiece,
+      };
+    }
+    // The sound output for the remote media element(s): '' is the default (loudspeaker), else the earpiece.
+    // Phones only: a computer or a tablet has one output, picked by the system.
+    get handset() { return /iPhone|iPod|Android.*Mobile/.test(navigator.userAgent); }
+    // Whether the call is heard on the loudspeaker, as the speaker button shows it.
+    get loud() { return this.speaker || !this.canEarpiece; }
+    sink() { return this.override || (this.speaker || !this.receiver ? '' : this.receiver); }
+    // An output picked in the audio menu: the loudspeaker, the earpiece, or a headset.
+    choose(id) {
+      this.override = '';
+      if (id === '' || id === this.receiver) this.setSpeaker(id === ''); else this.override = id;
+    }
+    async applySink(elements) {
+      const id = this.sink();
+      for (const el of elements) if (el && el.setSinkId && el.sinkId !== id) await el.setSinkId(id).catch(() => {});
+    }
+    attach(pc, offerer) {
+      for (const tr of this.stream.getTracks()) pc.addTrack(tr, this.stream);
+      if (offerer) {
+        if (!this.stream.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' });
+        if (!this.stream.getVideoTracks().length) pc.addTransceiver('video', { direction: 'sendrecv', streams: [this.stream] });
+      }
+    }
+    // Before answering: keep the video line open both ways so the camera can be turned on later.
+    beforeAnswer(pc) {
+      for (const t of pc.getTransceivers()) {
+        if (t.receiver.track.kind === 'video' && !t.sender.track && t.direction === 'recvonly' && !t.stopped) {
+          t.direction = 'sendrecv';
+          if (t.sender.setStreams) t.sender.setStreams(this.stream);
+        }
+      }
+    }
+    async _swap(track, pcs) {
+      for (const pc of pcs) {
+        for (const t of pc.getTransceivers()) {
+          if (t.stopped || t.receiver.track.kind !== 'video') continue;
+          if (t.currentDirection && !/send/.test(t.currentDirection) && !/send/.test(t.direction)) continue;
+          await t.sender.replaceTrack(track).catch(() => {});
+        }
+      }
+    }
+    async setCamera(on, pcs) {
+      const old = this.stream.getVideoTracks()[0];
+      if (on && !old) {
+        const s = await navigator.mediaDevices.getUserMedia({ video: this.camera() });
+        const tr = s.getVideoTracks()[0];
+        this.stream.addTrack(tr);
+        await this._swap(tr, pcs);
+      } else if (!on && old) {
+        await this._swap(null, pcs);
+        old.stop(); this.stream.removeTrack(old);
+      }
+      this.video = !!this.stream.getVideoTracks()[0];
+      if (this.video && !this._speakerSet) this.speaker = true;   // turning the camera on goes hands-free, as on a phone
+    }
+    async flip(pcs) {
+      this.facing = this.facing === 'user' ? 'environment' : 'user';
+      const old = this.stream.getVideoTracks()[0];
+      if (!old) return;
+      const enabled = old.enabled;
+      old.stop(); this.stream.removeTrack(old);            // phones open one camera at a time
+      const s = await navigator.mediaDevices.getUserMedia({ video: this.camera() });
+      const tr = s.getVideoTracks()[0];
+      tr.enabled = enabled;
+      this.stream.addTrack(tr);
+      await this._swap(tr, pcs);
+    }
+    setSpeaker(on) { this.speaker = on; this._speakerSet = true; this.override = ''; }
+    close() {
+      this.stream?.getTracks().forEach((tr) => tr.stop());
+      try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; navigator.audioSession.type = 'auto'; } } catch (_) {}
+      this.reset(); this._speakerSet = false;
+    }
+  }
+
+  const media = new CallMedia();
+
+  // Whether a remote stream shows a picture: a muted or missing video track means the other side has no
+  // camera on (audio call), so the page shows their name instead of a black frame.
+  function remoteHasVideo(stream) {
+    return !!stream && stream.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted);
+  }
   // A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
   async function settled(pc, remoteSdp) {
     if (/\r?\na=ice-options:[^\r\n]*trickle/.test(remoteSdp || '')) return pc.localDescription;
@@ -417,6 +565,8 @@
   const idleView = () => show($('settings').classList.contains('on') ? 'settings' : 'home');
   function home() { if (!call) show('home'); }
 
+  const ICON_PHONE = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
+  const ICON_VIDEO = '<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>';
   function renderContacts(contacts) {
     const box = $('contacts'); box.replaceChildren();
     if (!contacts.length) {
@@ -428,8 +578,17 @@
       const eps = (c.endpoints || []).filter(e => !mine.has(e.id));
       const anyAll = eps.some(e => e.ring_all);
       const targets = [];
-      if (eps.length > 1 && anyAll) targets.push(h('button', { class: 'target all', disabled: !c.online, on: { click: () => startCall(c, '*', c.name) } }, h('span', { text: '📞' }), h('span', { text: t('callEveryone') })));
-      for (const e of eps) targets.push(h('button', { class: 'target', disabled: !c.online, on: { click: () => startCall(c, e.id, e.name) } }, h('span', { text: icon(e) }), h('span', { text: e.name })));
+      const kinds = (ep, label, audioOnly) => [
+        h('button', { class: 'kind audio', title: t('callAudio'), 'aria-label': t('callAudio'), disabled: !c.online, on: { click: () => startCall(c, ep, label, false) } }),
+        audioOnly ? null : h('button', { class: 'kind', title: t('callVideo'), 'aria-label': t('callVideo'), disabled: !c.online, on: { click: () => startCall(c, ep, label, true) } }),
+      ];
+      const target = (cls, emoji, label, ep, audioOnly) => {
+        const el = h('div', { class: cls + (c.online ? '' : ' dim') }, h('span', { class: 'lbl' }, h('span', { text: emoji }), h('span', { text: label })), kinds(ep, label, audioOnly));
+        const [a, v] = el.querySelectorAll('.kind'); a.innerHTML = ICON_PHONE; if (v) v.innerHTML = ICON_VIDEO;
+        return el;
+      };
+      if (eps.length > 1 && anyAll) targets.push(target('target all', '📞', t('callEveryone'), '*', false));
+      for (const e of eps) targets.push(target('target', icon(e), e.name, e.id, e.kind === 'phone'));
       box.append(h('div', { class: 'card' },
         h('div', { class: 'contact-head' }, h('span', { class: 'dot' + (c.online ? ' on' : '') }), h('b', { text: c.name }),
           h('span', { class: 'muted', text: c.online ? '' : t('offline') })),
@@ -640,47 +799,57 @@
 
   // ---------- media ----------
   // Never blocks a call: falls back to audio only, then to receive-only, and says why.
-  async function getMedia() {
+  async function getMedia(video = true) {
     if (localStream) return localStream;
-    let note = null;
-    if (!navigator.mediaDevices || !window.isSecureContext) {
-      note = 'needHttps';
-    } else {
-      const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-      const video = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
-      let err = null;
-      for (const c of [{ audio, video }, { audio }, { video }]) {
-        try { localStream = await navigator.mediaDevices.getUserMedia(c); break; }
-        catch (e) { err = e; console.warn('getUserMedia', c, e.name, e.message); if (e.name === 'NotAllowedError' || e.name === 'SecurityError') break; }
-      }
-      if (!localStream) note = { NotAllowedError: 'needPerm', SecurityError: 'needPerm', NotReadableError: 'busyDevice', AbortError: 'busyDevice' }[err && err.name] || 'noDevice';
-      else if (!localStream.getVideoTracks().length) note = 'noCam';
-    }
-    if (!localStream) localStream = new MediaStream();
+    const note = await media.open(video);
+    localStream = media.stream;
     if (note) toast(t(note));
-    const hasVideo = localStream.getVideoTracks().length > 0;
-    $('local').srcObject = hasVideo ? localStream : null;
-    $('local').style.display = hasVideo ? '' : 'none';
+    callUi();
     return localStream;
   }
-  function stopMedia() { if (localStream) localStream.getTracks().forEach(tr => tr.stop()); localStream = null; $('local').srcObject = null; $('local').style.display = ''; $('remote').srcObject = null; }
-
+  function stopMedia() {
+    media.close(); localStream = null; remoteStream = null; remoteCam = null;
+    $('local').srcObject = null; $('remote').srcObject = null;
+  }
+  function addRemote(track) {
+    const v = $('remote');
+    if (!remoteStream) remoteStream = new MediaStream();
+    if (!remoteStream.getTracks().includes(track)) remoteStream.addTrack(track);
+    track.onmute = track.onunmute = track.onended = callUi;
+    if (v.srcObject !== remoteStream) v.srcObject = remoteStream;
+    v.play().catch(() => {});
+    callUi();
+  }
+  // Shows the controls as the call is: camera on or off, which camera, loudspeaker or earpiece.
+  function callUi() {
+    const hasVideo = media.video && localStream && localStream.getVideoTracks().length > 0;
+    $('local').srcObject = hasVideo ? localStream : null;
+    $('local').style.display = hasVideo ? '' : 'none';
+    $('local').style.transform = media.facing === 'user' ? 'scaleX(-1)' : 'none';
+    $('btnCam').classList.toggle('on', !!hasVideo);
+    $('btnFlip').hidden = !hasVideo || media.cameras < 2;
+    $('btnSpk').hidden = !media.handset;
+    $('btnSpk').classList.toggle('on', media.loud);
+    const mic = localStream && localStream.getAudioTracks()[0];
+    $('btnMic').classList.toggle('off', !!mic && !mic.enabled);
+    $('peer').hidden = remoteCam !== false && remoteHasVideo(remoteStream);
+    media.applySink([$('remote')]);
+  }
   function makePc(offerer) {
     pc = new RTCPeerConnection({ iceServers: S.ice });
-    localStream.getTracks().forEach(tr => pc.addTrack(tr, localStream));
-    if (offerer) {  // still ask for what we cannot send ourselves
-      const kinds = new Set(localStream.getTracks().map(tr => tr.kind));
-      for (const k of ['audio', 'video']) if (!kinds.has(k)) pc.addTransceiver(k, { direction: 'recvonly' });
-    }
+    media.attach(pc, offerer);
     pc.onicecandidate = (e) => { if (e.candidate && call) send({ type: 'signal', call: call.id, data: { ice: e.candidate } }); };
-    pc.ontrack = (e) => { const v = $('remote'); if (v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => {}); } };
+    pc.ontrack = (e) => addRemote(e.track);
     pc.onconnectionstatechange = () => {
       const s = pc && pc.connectionState;
       $('net').textContent = s === 'disconnected' ? t('unstable') : s === 'failed' ? t('lost') : '';
       if (s === 'failed') hangup();
     };
   }
+  // Tells the other side whether our camera is on, so it shows our name rather than a frozen frame.
+  function tellCamera() { if (call && call.id) send({ type: 'signal', call: call.id, data: { media: { video: !!media.video } } }); }
   async function onSignal(d) {
+    if (d.media) { remoteCam = d.media.video !== false; callUi(); return; }
     if (!pc) return;
     if (d.sdp) {
       await pc.setRemoteDescription(d.sdp);
@@ -688,6 +857,7 @@
       pendingIce = [];
       if (d.sdp.type === 'offer') {
         const mine = pc;
+        media.beforeAnswer(pc);
         await pc.setLocalDescription(await pc.createAnswer());
         const sdp = await settled(pc, d.sdp.sdp);
         if (call && pc === mine) send({ type: 'signal', call: call.id, data: { sdp } });
@@ -724,8 +894,8 @@
         audioMenu();
       })) : []),
       outputs.length > 1 ? h('h4', { text: t('audioOut') }) : null,
-      ...(outputs.length > 1 ? outputs.map((d, i) => row(AudioRoute.name(d, i, t('audioOut'), t('speaker'), t('earpiece')), d.deviceId === (AudioRoute.output || ''), async () => {
-        await AudioRoute.useOutput(d.deviceId, [$('remote')]);
+      ...(outputs.length > 1 ? outputs.map((d, i) => row(AudioRoute.name(d, i, t('audioOut'), t('loudspeaker'), t('earpiece')), d.deviceId === media.sink(), async () => {
+        media.choose(d.deviceId); callUi();
         audioMenu();
       })) : []),
       AudioRoute.IOS ? h('p', { text: t(outputs.length > 1 ? 'audioHint' : 'noOutput') }) : null,
@@ -739,6 +909,12 @@
   function enterCall() {
     ringStop(); show('call');
     audioKnown.clear(); AudioRoute.kick(); setTimeout(audioFollow, 300);
+    const who = (call && call.label) || '';
+    $('peerInitial').textContent = (who.trim()[0] || '?').toUpperCase();
+    $('peerName').textContent = who;
+    $('peerSub').textContent = t(call && call.video ? 'callVideo' : 'callAudio');
+    callUi(); setTimeout(tellCamera, 1500);
+    media.report().then((data) => send({ type: 'diag', data })).catch(() => {});
     t0 = Date.now(); clearInterval(clock);
     clock = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
   }
@@ -762,27 +938,39 @@
   function hangup() { if (call) send({ type: 'hangup', call: call.id }); finished('hangup'); }
 
   // ---------- actions ----------
-  async function startCall(contact, endpoint, label) {
+  async function startCall(contact, endpoint, label, video = true) {
     if (call) return;
-    await getMedia();
-    call = { id: null, dir: 'out', label };
+    await getMedia(video);
+    call = { id: null, dir: 'out', label, video };
     $('outTitle').textContent = t('calling', label);
     $('outSub').textContent = endpoint === '*' ? contact.name : t('connecting');
     show('out'); ringStart('out');
-    send({ type: 'call', contact: contact.id, endpoint });
+    send({ type: 'call', contact: contact.id, endpoint, video });
   }
   let orphan = false;   // cancelled before the server gave us the call id
   $('btnCancel').onclick = () => { if (call && call.id) send({ type: 'hangup', call: call.id }); else orphan = true; finished('cancelled'); };
-  $('btnAccept').onclick = async () => {
+  async function answer(video) {
     if (!call) return;
     ringStop();
-    await getMedia();
+    await getMedia(video);
     makePc(false); send({ type: 'accept', call: call.id }); enterCall();
-  };
+  }
+  $('btnAccept').onclick = () => answer(!!(call && call.video));
+  $('btnAcceptAudio').onclick = () => answer(false);
   $('btnDecline').onclick = () => { if (call) send({ type: 'decline', call: call.id }); finished('declined'); };
   $('btnHang').onclick = hangup;
-  $('btnMic').onclick = () => { const tr = localStream && localStream.getAudioTracks()[0]; if (tr) { tr.enabled = !tr.enabled; $('btnMic').classList.toggle('off', !tr.enabled); } };
-  $('btnCam').onclick = () => { const tr = localStream && localStream.getVideoTracks()[0]; if (tr) { tr.enabled = !tr.enabled; $('btnCam').classList.toggle('off', !tr.enabled); } };
+  $('btnMic').onclick = () => { const tr = localStream && localStream.getAudioTracks()[0]; if (tr) { tr.enabled = !tr.enabled; callUi(); } };
+  $('btnCam').onclick = async () => {
+    if (!localStream) return;
+    try { await media.setCamera(!media.video, callPcs()); } catch (e) { toast(t('noCam')); }
+    callUi(); tellCamera();
+  };
+  $('btnFlip').onclick = async () => { try { await media.flip(callPcs()); } catch (e) { console.warn('flip', e); } callUi(); };
+  $('btnSpk').onclick = async () => {
+    if (!media.canEarpiece) await media.devices();
+    if (!media.canEarpiece) { toast(t('noEarpiece')); return; }
+    media.setSpeaker(!media.speaker); callUi();
+  };
 
   // ---------- signalling ----------
   const ERR = { busy_local: 'errBusyLocal', offline: 'errOffline', unavailable: 'errUnavailable', unknown_contact: 'errUnknownContact' };
@@ -804,8 +992,10 @@
       case 'error': orphan = false; if (call && call.dir === 'out' && !call.id) { call = null; cleanup(); home(); } toast(t(ERR[m.code] || 'errUnavailable')); break;
       case 'incoming':
         if (call) break;
-        call = { id: m.call, dir: 'in', label: m.from };
-        $('inTitle').textContent = t('incoming', m.from || '?');
+        call = { id: m.call, dir: 'in', label: m.from, video: m.video !== false };
+        $('inTitle').textContent = t(call.video ? 'incomingVideo' : 'incomingAudio', m.from || '?');
+        $('btnAcceptAudio').hidden = !call.video;
+        $('acceptIcon').innerHTML = call.video ? ICON_VIDEO : ICON_PHONE;
         $('inSub').textContent = t('incomingFrom', m.contact || '');
         show('in'); ringStart('in');
         break;
@@ -817,7 +1007,7 @@
           const current = call;
           phone = new PhoneSessions(S.ice, localStream,
             (data) => { if (call === current) send({ type: 'signal', call: current.id, data }); },
-            (track) => { const v = $('remote'); if (!v.srcObject) v.srcObject = new MediaStream(); v.srcObject.addTrack(track); v.play().catch(() => {}); },
+            (track) => addRemote(track),
             () => { if (call === current) hangup(); });
           break;
         }

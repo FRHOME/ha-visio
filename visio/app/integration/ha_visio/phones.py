@@ -73,10 +73,10 @@ class PhoneRinger:
     def callkit(self) -> set[str]:
         return {str(p) for p in self.entry.options.get(CONF_CALLKIT, [])}
 
-    def _text(self, caller: str) -> dict[str, str]:
+    def _text(self, caller: str, video: bool = True) -> dict[str, str]:
         fr = (self.hass.config.language or "").lower().startswith("fr")
         return {
-            "title": "Appel vidéo" if fr else "Video call",
+            "title": ("Appel vidéo" if fr else "Video call") if video else ("Appel audio" if fr else "Voice call"),
             "message": f"{caller} vous appelle" if fr else f"{caller} is calling",
             "answer": "Répondre" if fr else "Answer",
             "decline": "Refuser" if fr else "Decline",
@@ -116,10 +116,10 @@ class PhoneRinger:
             await self._notify(callkit, {
                 "message": "incoming_call",
                 "title": caller,
-                "data": {"tag": tag, "caller": caller, "video": True, "entity_id": entity_id, "timeout": timeout},
+                "data": {"tag": tag, "caller": caller, "video": data.get("video") is not False, "entity_id": entity_id, "timeout": timeout},
             })
         if others:
-            text = self._text(caller)
+            text = self._text(caller, data.get("video") is not False)
             url = f"/hassio/ingress/{self.link.slug}" if getattr(self.link, "slug", "") else "/"
             await self._notify(others, {
                 "title": text["title"],

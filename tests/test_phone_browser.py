@@ -100,12 +100,12 @@ async def main():
             for pg in (tab, phone):
                 pg.on("pageerror", lambda e: errors.append(str(e)))
             await tab.goto(B + "/")
-            await tab.wait_for_selector(".target:not([disabled])")
+            await tab.wait_for_selector(".target:not(.dim) .kind")
             await phone.goto(A + "/api/state")  # a secure context (localhost), for the microphone
             await phone.set_content('<video id="v" autoplay playsinline muted></video>')
             await phone.evaluate(PHONE_JS)
 
-            await tab.locator(".target", has_text="Lucas").click()
+            await tab.locator(".target", has_text="Lucas").locator(".kind").last.click()
             await asyncio.sleep(1.5)
             print("Call page: phone answers")
             await answer_on_phone(integ, phone, toulouse, "rx", "mic")
@@ -126,7 +126,7 @@ async def main():
             await card.goto("http://127.0.0.1:28300/")
             await card.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
             await asyncio.sleep(3.5)  # past the previous call's end note
-            await card.locator("ha-visio-card button", has_text="Lucas").click()
+            await card.locator("ha-visio-card .pill", has_text="Lucas").locator("button.kind").last.click()
             await asyncio.sleep(1.5)
             await phone.evaluate("phone.reset()")
             await answer_on_phone(integ, phone, toulouse, "rx2", "mic2")

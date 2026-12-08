@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+Calls now work like a phone app.
+
+- **Audio or video**: every target has a voice call button and a video call button (call page and dashboard card). SIP phones (Echo…) get only the voice call.
+- **Answering**: an incoming call says whether it is a voice or a video call; a video call can also be answered with audio only. The phone notification says it too.
+- **During the call**: turn the camera on or off at any time (the other side sees it at once, without reconnecting), flip between the front and back cameras on phones, mute the microphone, and switch between the earpiece and the loudspeaker on phones that allow it. A voice call starts on the earpiece, a video call on the loudspeaker with the front camera; turning the camera on goes hands-free.
+- When the other side has no camera on, its name is shown instead of a black picture.
+- Headsets (AirPods, Bluetooth) keep their own button, shown only when one is connected.
+- Each call logs, at info level, what the browser offers (outputs, cameras), to help with phones that cannot choose the earpiece.
+
 ## 0.5.7
 
 - Phones: a new option, **Phones with incoming calls (CallKit)**, says which phones have a Home Assistant app that rings like a real call. The other phones now get a clear, time-sensitive notification ("Lucas (Toulouse) is calling") with **Answer**, which opens the call in Home Assistant, and **Decline**, instead of a raw `incoming_call` notification.

@@ -48,14 +48,14 @@ async def main():
         for pg in (pa, pb):
             pg.on("pageerror", lambda e: errors.append(str(e)))
         await pa.goto(A + "/"); await pb.goto(B + "/")
-        await pa.wait_for_selector(".target:not([disabled])")
+        await pa.wait_for_selector(".target:not(.dim) .kind")
         await pa.screenshot(path=f"{SHOTS}/1_home_paris.png")
         await pb.screenshot(path=f"{SHOTS}/1_home_tablet.png")
         labels = await pa.locator(".target").all_inner_texts()
         print("Paris sees:", labels)
         assert "settings hidden on tablet", await pb.locator("#btnSettings").is_hidden()
 
-        await pa.locator(".target", has_text="Tablette salon").click()
+        await pa.locator(".target", has_text="Tablette salon").locator(".kind").last.click()
         await pb.wait_for_selector("#in.on", timeout=8000)
         print("Tablet:", await pb.locator("#inTitle").inner_text(), "/", await pb.locator("#inSub").inner_text())
         await pa.screenshot(path=f"{SHOTS}/2_outgoing.png")
@@ -73,7 +73,7 @@ async def main():
 
         # reverse: tablet calls Paris "everyone"
         await pb.wait_for_selector("#home.on", timeout=8000)
-        await pb.locator(".target", has_text="Lucas").click()
+        await pb.locator(".target", has_text="Lucas").locator(".kind").last.click()
         await pa.wait_for_selector("#in.on", timeout=8000)
         print("Paris:", await pa.locator("#inTitle").inner_text(), "/", await pa.locator("#inSub").inner_text())
         await pa.click("#btnDecline")
@@ -99,8 +99,8 @@ async def main():
         pn.on("pageerror", lambda e: errors.append(str(e)))
         await pb.goto(B + "/")
         await pn.goto(A + "/")
-        await pn.wait_for_selector(".target:not([disabled])")
-        await pn.locator(".target", has_text="Tablette salon").click()
+        await pn.wait_for_selector(".target:not(.dim) .kind")
+        await pn.locator(".target", has_text="Tablette salon").locator(".kind").last.click()
         print("No-device caller toast:", await pn.locator("#msg").inner_text())
         await pb.wait_for_selector("#in.on", timeout=8000)
         await pb.click("#btnAccept")
