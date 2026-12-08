@@ -22,7 +22,8 @@ const I18N = {
     visio: 'Video call', here: 'here', everyone: 'Everyone', online: 'Online', offline: 'Offline', connecting: 'Connecting…',
     notRunning: 'HA Visio add-on not reachable', noContacts: 'No contacts yet — pair another Home Assistant in the HA Visio panel.',
     incoming: 'Video call', from: '{0}', calling: 'Calling {0}…', ringing: 'Ringing…', answer: 'Answer', decline: 'Decline',
-    cancel: 'Cancel', hangup: 'Hang up', mic: 'Microphone', cam: 'Camera', shrink: 'Shrink', expand: 'Expand',
+    cancel: 'Cancel', hangup: 'Hang up', mic: 'Microphone', cam: 'Camera', audio: 'Audio', audioIn: 'Microphone', audioOut: 'Listen on',
+    audioHint: 'On iPhone, pick your AirPods or Bluetooth headset as the microphone: the sound follows it.', shrink: 'Shrink', expand: 'Expand',
     endHangup: 'Call ended', endDeclined: 'Call declined', endMissed: 'No answer', endBusy: 'Busy', endUnavailable: 'Unavailable',
     endOffline: 'Not reachable', endDisconnected: 'Call dropped', endCancelled: 'Call ended', endTaken: 'Answered on another screen',
     unstable: 'Unstable connection…',
@@ -36,7 +37,8 @@ const I18N = {
     visio: 'Appel vidéo', here: 'ici', everyone: 'Tout le monde', online: 'En ligne', offline: 'Hors ligne', connecting: 'Connexion…',
     notRunning: 'Module HA Visio injoignable', noContacts: 'Aucun contact — appaire un autre Home Assistant dans le panneau HA Visio.',
     incoming: 'Appel vidéo', from: '{0}', calling: 'Appel de {0}…', ringing: 'Ça sonne…', answer: 'Répondre', decline: 'Refuser',
-    cancel: 'Annuler', hangup: 'Raccrocher', mic: 'Micro', cam: 'Caméra', shrink: 'Réduire', expand: 'Agrandir',
+    cancel: 'Annuler', hangup: 'Raccrocher', mic: 'Micro', cam: 'Caméra', audio: 'Audio', audioIn: 'Micro', audioOut: 'Écouter sur',
+    audioHint: 'Sur iPhone, choisis tes AirPods ou ton casque Bluetooth comme micro : le son les suit.', shrink: 'Réduire', expand: 'Agrandir',
     endHangup: 'Appel terminé', endDeclined: 'Appel refusé', endMissed: 'Pas de réponse', endBusy: 'Occupé', endUnavailable: 'Indisponible',
     endOffline: 'Injoignable', endDisconnected: 'Appel coupé', endCancelled: 'Appel terminé', endTaken: 'Répondu sur un autre écran',
     unstable: 'Connexion instable…',
@@ -59,6 +61,7 @@ const P = {
   hangup: 'M12,9C10.4,9 8.85,9.25 7.4,9.72V12.82C7.4,13.21 7.17,13.56 6.84,13.72C5.86,14.21 4.97,14.84 4.17,15.57C4,15.75 3.75,15.86 3.5,15.86C3.2,15.86 2.95,15.74 2.77,15.56L0.29,13.08C0.11,12.9 0,12.65 0,12.38C0,12.1 0.11,11.85 0.29,11.67C3.34,8.77 7.46,7 12,7C16.54,7 20.66,8.77 23.71,11.67C23.89,11.85 24,12.1 24,12.38C24,12.65 23.89,12.9 23.71,13.08L21.23,15.56C21.05,15.74 20.8,15.86 20.5,15.86C20.25,15.86 20,15.75 19.82,15.57C19.03,14.84 18.14,14.21 17.16,13.72C16.83,13.56 16.6,13.21 16.6,12.82V9.72C15.15,9.25 13.6,9 12,9Z',
   video: 'M17,10.5V7A1,1 0 0,0 16,6H4A1,1 0 0,0 3,7V17A1,1 0 0,0 4,18H16A1,1 0 0,0 17,17V13.5L21,17.5V6.5L17,10.5Z',
   videoOff: 'M3.27,2L2,3.27L4.73,6H4A1,1 0 0,0 3,7V17A1,1 0 0,0 4,18H16C16.2,18 16.39,17.92 16.54,17.82L19.73,21L21,19.73M21,6.5L17,10.5V7A1,1 0 0,0 16,6H9.82L21,17.18V6.5Z',
+  speaker: 'M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z',
   mic: 'M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z',
   micOff: 'M19,11C19,12.19 18.66,13.3 18.1,14.28L16.87,13.05C17.14,12.43 17.3,11.74 17.3,11H19M15,11.16L9,5.18V5A3,3 0 0,1 12,2A3,3 0 0,1 15,5V11L15,11.16M4.27,3L21,19.73L19.73,21L15.54,16.81C14.77,17.27 13.91,17.58 13,17.72V21H11V17.72C7.72,17.23 5,14.41 5,11H6.7C6.7,14 9.24,16.1 12,16.1C12.81,16.1 13.6,15.91 14.31,15.58L12.65,13.92L12,14A3,3 0 0,1 9,11V10.28L3,4.27L4.27,3Z',
   shrink: 'M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z',
@@ -110,6 +113,62 @@ class PhoneSessions {
   }
   close() { for (const pc of this.pcs.values()) pc.close(); this.pcs.clear(); this.pending.clear(); }
 }
+// Where the call's sound goes and which microphone it uses. Phones give a web page no reliable output
+// picker (iOS follows the microphone and its audio session), so this offers what the browser can do:
+// the microphones it lists (on iOS a Bluetooth one, like AirPods, takes the sound with it), the outputs
+// it can route to (setSinkId), and it follows a headset that connects or leaves during the call.
+const AudioRoute = {
+  HEADSET: /airpods|bluetooth|headset|headphone|casque|[ée]couteur|buds|hands-?free|\bbt\b/i,
+  isHeadset(d) { return this.HEADSET.test(d?.label || ''); },
+  async devices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return { inputs: [], outputs: [] };
+    const all = await navigator.mediaDevices.enumerateDevices();
+    const real = (d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
+    const inputs = all.filter((d) => d.kind === 'audioinput' && real(d));
+    const outputs = 'setSinkId' in HTMLMediaElement.prototype ? all.filter((d) => d.kind === 'audiooutput' && real(d)) : [];
+    return { inputs, outputs };
+  },
+  current(stream) { return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || ''; },
+  // Switch the microphone of the local stream and of every connection that sends it.
+  async useInput(stream, deviceId, pcs) {
+    const old = stream.getAudioTracks()[0];
+    const fresh = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const track = fresh.getAudioTracks()[0];
+    for (const pc of pcs) {
+      for (const s of pc.getSenders()) if (s.track && s.track.kind === 'audio') await s.replaceTrack(track).catch(() => {});
+    }
+    if (old) { track.enabled = old.enabled; stream.removeTrack(old); old.stop(); }
+    stream.addTrack(track);
+    this.kick();
+    return track;
+  },
+  async useOutput(deviceId, elements) {
+    for (const el of elements) if (el && el.setSinkId) await el.setSinkId(deviceId).catch(() => {});
+    this.output = deviceId;
+  },
+  // iOS keeps the previous route until its audio session is set again (WebKit bug 282939).
+  kick() {
+    const s = navigator.audioSession;
+    if (!s) return;
+    try { s.type = 'auto'; s.type = 'play-and-record'; } catch (_) {}
+  },
+  // Prefer a headset: at the start of a call, and when one connects. Back to the default mic when it leaves.
+  async follow(stream, pcs, known) {
+    const { inputs } = await this.devices();
+    const ids = new Set(inputs.map((d) => d.deviceId));
+    const cur = this.current(stream);
+    const fresh = inputs.find((d) => this.isHeadset(d) && !known.has(d.deviceId));
+    let target = null;
+    if (fresh && fresh.deviceId !== cur) target = fresh.deviceId;
+    else if (cur && !ids.has(cur) && inputs.length) target = (inputs.find((d) => this.isHeadset(d)) || inputs[0]).deviceId;
+    known.clear(); ids.forEach((i) => known.add(i));
+    if (target) { await this.useInput(stream, target, pcs).catch(() => {}); return true; }
+    return false;
+  },
+  name(d, i, kind) { return d.label || `${kind} ${i + 1}`; },
+};
+
 // A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
 async function settled(pc, remoteSdp) {
   if (/\r?\na=ice-options:[^\r\n]*trickle/.test(remoteSdp || '')) return pc.localDescription;
@@ -148,7 +207,26 @@ class VisioClient extends EventTarget {
     this.pc = null; this.pendingIce = []; this.orphan = false;
     this.phone = null;             // PhoneSessions, when the callee answered on a phone
     this.retry = 0; this.connecting = false;
+    this.audio = { inputs: [], outputs: [], open: false, output: '', known: new Set() };
+    navigator.mediaDevices?.addEventListener?.('devicechange', () => this.audioFollow());
   }
+
+  // --- audio route ----------------------------------------------------------------
+  pcs() { return [this.pc, ...(this.phone ? this.phone.pcs.values() : [])].filter(Boolean); }
+  async audioRefresh() {
+    Object.assign(this.audio, this.local ? await AudioRoute.devices() : { inputs: [], outputs: [] });
+    this.emit();
+  }
+  async audioFollow() {
+    if (!this.local || this.call?.state !== 'active') return;
+    await AudioRoute.follow(this.local, this.pcs(), this.audio.known);
+    await this.audioRefresh();
+  }
+  async setInput(id) {
+    await AudioRoute.useInput(this.local, id, this.pcs()).catch((e) => console.warn('[HA Visio] audio input', e));
+    await this.audioRefresh();
+  }
+  setOutput(id) { this.audio.output = id; this.emit(); }
 
   get hass() { return document.querySelector('home-assistant')?.hass || this._hass; }
   setHass(h) {
@@ -353,6 +431,7 @@ class VisioClient extends EventTarget {
   active() {
     this.unring();
     this.call.state = 'active'; this.call.t0 = Date.now();
+    this.audio.known.clear(); AudioRoute.kick(); setTimeout(() => this.audioFollow(), 300);
     this.emit();
   }
   finish(reason) {
@@ -363,6 +442,8 @@ class VisioClient extends EventTarget {
     this.pendingIce = []; this.unstable = false;
     this.stopMedia();
     this.call = null; this.mini = false;
+    Object.assign(this.audio, { inputs: [], outputs: [], open: false, output: '' });
+    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; navigator.audioSession.type = 'auto'; } } catch (_) {}
     this.ended = { reason, dir: c?.dir, at: Date.now(), name: c?.name, duration: c?.t0 ? Math.floor((Date.now() - c.t0) / 1000) : 0 };
     this.emit();
     setTimeout(() => { if (this.ended && Date.now() - this.ended.at >= 2900) { this.ended = null; this.emit(); } }, 3000);
@@ -444,6 +525,12 @@ const OVERLAY_CSS = `
   .round:active { transform: scale(.9); } .round:hover { filter: brightness(1.08); }
   .red { background: #ff3b30; } .green { background: #30d158; } .grey { background: rgba(255,255,255,.16); } .white { background: #fff; color: #111; }
   .round svg { width: 24px; height: 24px; }
+  .amenu { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); min-width: min(300px, 88%); max-width: 92%; background: rgba(28,28,30,.96); border-radius: 16px; padding: 6px; z-index: 3; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: #fff; }
+  .amenu h4 { margin: 8px 12px 4px; font-size: 12px; font-weight: 600; color: #aaa; text-transform: uppercase; letter-spacing: .04em; }
+  .amenu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; padding: 11px 12px; border-radius: 10px; text-align: left; cursor: pointer; }
+  .amenu button:hover { background: rgba(255,255,255,.1); }
+  .amenu .ck { width: 18px; color: #34c759; font-weight: 700; }
+  .amenu p { margin: 6px 12px 8px; font-size: 12px; color: #aaa; line-height: 1.35; }
   .acts { display: flex; gap: 12px; }
   .banner.small { width: min(360px, calc(100vw - 20px)); }
   .banner.note { gap: 10px; padding: 12px 18px; justify-content: center; font-size: 14px; }
@@ -489,7 +576,7 @@ class VisioOverlay extends HTMLElement {
   }
   render() {
     const c = client.call;
-    const key = c ? `${c.id}|${c.state}|${client.mini}|${!!client.remote}|${!!client.local}|${client.local?.getVideoTracks().length}|${client.muted('mic')}|${client.muted('cam')}|${client.unstable}|${c.ringing}` :
+    const key = c ? `${c.id}|${c.state}|${client.mini}|${!!client.remote}|${!!client.local}|${client.local?.getVideoTracks().length}|${client.muted('mic')}|${client.muted('cam')}|${client.unstable}|${c.ringing}|${client.audio.open}|${client.audio.inputs.length}|${client.audio.outputs.length}|${AudioRoute.current(client.local)}|${client.audio.output}` :
       `none|${client.ended?.at}|${client.notice?.at}`;
     if (key === this.key) return;
     this.key = key;
@@ -521,9 +608,11 @@ class VisioOverlay extends HTMLElement {
           <div class="bar">
             <button class="round ${hasMic && mic ? 'white' : 'grey'}" id="mic" title="${esc(t('mic'))}" ${hasMic ? '' : 'disabled style="opacity:.35"'}>${svg(mic ? P.micOff : P.mic)}</button>
             <button class="round ${hasLocalVideo && cam ? 'white' : 'grey'}" id="cam" title="${esc(t('cam'))}" ${hasLocalVideo ? '' : 'disabled style="opacity:.35"'}>${svg(cam ? P.videoOff : P.video)}</button>
+            ${client.audio.inputs.length > 1 || client.audio.outputs.length > 1 ? `<button class="round ${client.audio.open ? 'white' : 'grey'}" id="audio" title="${esc(t('audio'))}">${svg(P.speaker)}</button>` : ''}
             <button class="round grey" id="shrink" title="${esc(t('shrink'))}">${svg(P.shrink)}</button>
             <button class="round red" id="hangup" title="${esc(t('hangup'))}">${svg(P.hangup)}</button>
           </div>
+          ${client.audio.open && !client.mini ? this.audioMenu(client) : ''}
           <div class="mini-ctl">
             <button class="round grey" id="expand" title="${esc(t('expand'))}">${svg(P.expand)}</button>
             <button class="round red" id="hangup2" title="${esc(t('hangup'))}">${svg(P.hangup)}</button>
@@ -546,13 +635,30 @@ class VisioOverlay extends HTMLElement {
     $('hangup2')?.addEventListener('click', (e) => { e.stopPropagation(); client.hangup(); });
     $('mic')?.addEventListener('click', () => client.toggle('mic'));
     $('cam')?.addEventListener('click', () => client.toggle('cam'));
-    $('shrink')?.addEventListener('click', () => { client.mini = true; client.emit(); });
+    $('shrink')?.addEventListener('click', () => { client.mini = true; client.audio.open = false; client.emit(); });
+    $('audio')?.addEventListener('click', () => { client.audio.open = !client.audio.open; client.emit(); });
+    this.root.querySelectorAll('[data-in]').forEach((b) => b.addEventListener('click', () => client.setInput(b.dataset.in)));
+    this.root.querySelectorAll('[data-out]').forEach((b) => b.addEventListener('click', () => client.setOutput(b.dataset.out)));
     $('backdrop')?.addEventListener('click', () => { client.mini = true; client.emit(); });
     $('expand')?.addEventListener('click', (e) => { e.stopPropagation(); client.mini = false; client.emit(); });
     const remote = $('remote'), local = $('local');
-    if (remote && client.remote) { remote.srcObject = client.remote; remote.play().catch(() => {}); }
+    if (remote && client.remote) {
+      remote.srcObject = client.remote;
+      if (client.audio.output && remote.setSinkId) remote.setSinkId(client.audio.output).catch(() => {});
+      remote.play().catch(() => {});
+    }
     if (local && client.local) local.srcObject = client.local;
     if (client.mini) this.draggable($('win'));
+  }
+  audioMenu(client) {
+    const { inputs, outputs, output } = client.audio;
+    const cur = AudioRoute.current(client.local);
+    const row = (attr, id, label, on) => `<button ${attr}="${esc(id)}"><span class="ck">${on ? '✓' : ''}</span>${esc(label)}</button>`;
+    return `<div class="amenu">
+      ${inputs.length > 1 ? `<h4>${esc(t('audioIn'))}</h4>` + inputs.map((d, i) => row('data-in', d.deviceId, AudioRoute.name(d, i, t('audioIn')), d.deviceId === cur)).join('') : ''}
+      ${outputs.length > 1 ? `<h4>${esc(t('audioOut'))}</h4>` + outputs.map((d, i) => row('data-out', d.deviceId, AudioRoute.name(d, i, t('audioOut')), d.deviceId === output)).join('') : ''}
+      ${/iPhone|iPad/.test(navigator.userAgent) ? `<p>${esc(t('audioHint'))}</p>` : ''}
+    </div>`;
   }
   draggable(win) {
     if (!win) return;

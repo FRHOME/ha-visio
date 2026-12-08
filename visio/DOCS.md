@@ -86,6 +86,12 @@ When a phone answers, the other screens stop ringing; when a screen answers, the
 
 The phone receives the caller's camera and microphone directly from the caller's browser, like a screen does. It goes through your own Home Assistant only for signalling.
 
+### Sound on phones and headsets
+
+During a call, the **Audio** button lists the microphones and, where the browser allows it, where to listen (earpiece, loudspeaker, headset). A Bluetooth headset such as AirPods is used automatically when it is connected.
+
+In Safari on iPhone and iPad, a web page cannot pick the earpiece or the loudspeaker: the sound follows the microphone in use, so choose your AirPods as the microphone to hear the call in them. To get the usual earpiece / speaker / AirPods choice of a phone call, answer in the Home Assistant app (CallKit), as described above.
+
 ## SIP phones
 
 IP phones, door stations and smart speakers with a SIP client can call and be called like a screen. HA Visio does not talk to them directly: they are registered on your own PBX, and HA Visio registers there too, as one WebRTC extension. Any PBX that accepts SIP over WebSocket with WebRTC works (Asterisk, FreeSWITCH, FreePBX…). Audio flows between the browser and the PBX, which converts it for the phone.

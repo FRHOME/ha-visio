@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5
+
+- In a call, a new **Audio** button (call page and dashboard module) lists the microphones and, where the browser can route sound (Chrome, Edge, Android), the outputs: earpiece, loudspeaker, AirPods or another headset.
+- A Bluetooth headset is picked automatically when the call starts or when it connects during the call, and the call goes back to the built-in microphone when it leaves.
+- iPhone and iPad: the page now resets the audio session when a headset is picked, so the sound follows the AirPods, and gives the phone its normal audio back after the call. Safari does not let a web page choose between the earpiece and the loudspeaker; for that, answer in the companion app (CallKit).
+
 ## 0.5.4
 
 - Dashboard module: works again for users who are not administrators (wall tablets) on Home Assistant 2026.12, which refuses them the generic Supervisor API. It now opens its session with Home Assistant's dedicated ingress commands, and falls back to the old way on older versions.

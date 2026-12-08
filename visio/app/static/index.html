@@ -56,6 +56,13 @@
   #local { position:absolute; right:16px; top:16px; width:clamp(110px,22vw,220px); aspect-ratio:3/4; object-fit:cover; border-radius:14px; border:2px solid rgba(255,255,255,.3); transform:scaleX(-1); background:#222; }
   #bar { position:absolute; left:0; right:0; bottom:0; padding:22px 0 calc(22px + env(safe-area-inset-bottom)); display:flex; justify-content:center; gap:clamp(24px,6vw,60px); background:linear-gradient(transparent,rgba(0,0,0,.65)); }
   #bar .c { width:clamp(64px,10vw,86px); }
+  [hidden] { display:none !important; }
+  #audioMenu { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(150px + env(safe-area-inset-bottom)); min-width:min(320px,90vw); max-width:92vw; background:rgba(28,28,30,.96); border-radius:18px; padding:8px; z-index:5; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  #audioMenu h4 { margin:8px 12px 4px; font-size:13px; font-weight:600; color:#aaa; text-transform:uppercase; letter-spacing:.04em; }
+  #audioMenu button { display:flex; width:100%; align-items:center; gap:10px; border:0; background:none; color:#fff; font-size:17px; padding:12px; border-radius:12px; text-align:left; }
+  #audioMenu button:active { background:rgba(255,255,255,.12); }
+  #audioMenu button .ck { width:20px; color:#34c759; font-weight:700; }
+  #audioMenu p { margin:6px 12px 8px; font-size:13px; color:#aaa; line-height:1.35; }
   #timer { position:absolute; left:16px; top:16px; padding:6px 12px; border-radius:10px; background:rgba(0,0,0,.45); font-size:18px; font-variant-numeric:tabular-nums; }
   #net { position:absolute; left:16px; top:56px; font-size:14px; color:var(--warn); }
   #msg { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--card2); padding:12px 18px; border-radius:12px; font-size:16px; display:none; z-index:10; max-width:90vw; text-align:center; }
@@ -148,9 +155,11 @@
   <video id="local" autoplay playsinline muted></video>
   <div id="timer">00:00</div>
   <div id="net"></div>
+  <div id="audioMenu" hidden></div>
   <div id="bar">
     <button class="btn n" id="btnMic"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></span><span data-t="mic"></span></button>
     <button class="btn r" id="btnHang"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1a1 1 0 0 1 0-1.4C3.4 8.8 7.5 7 12 7s8.6 1.8 11.7 4.7c.4.4.4 1 0 1.4l-2.4 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg></span><span data-t="hangup"></span></button>
+    <button class="btn n" id="btnAudio" hidden><span class="c"><svg viewBox="0 0 24 24"><path d="M14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6zM16.5 12A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM3 9v6h4l5 5V4L7 9H3z"/></svg></span><span data-t="audio"></span></button>
     <button class="btn n" id="btnCam"><span class="c"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></span><span data-t="camera"></span></button>
   </div>
 </section>
@@ -163,6 +172,7 @@
   const I18N = {
     en: {
       settings: 'Settings', cancel: 'Cancel', decline: 'Decline', accept: 'Answer', mic: 'Mic', camera: 'Camera', hangup: 'Hang up',
+      audio: 'Audio', audioIn: 'Microphone', audioOut: 'Listen on', audioHint: 'On iPhone, pick your AirPods or Bluetooth headset as the microphone: the sound follows it.',
       callEveryone: 'Everyone', offline: 'Offline', online: 'Online', noContacts: 'No contacts yet.', noContactsAdmin: 'Open the settings (⚙️) to pair another Home Assistant.',
       noTargets: 'Nothing to call on this Home Assistant.', calling: 'Calling {0}…', ringingThere: 'Ringing…', connecting: 'Connecting…',
       incoming: '{0} is calling', incomingFrom: 'Video call · {0}',
@@ -200,6 +210,7 @@
     },
     fr: {
       settings: 'Réglages', cancel: 'Annuler', decline: 'Refuser', accept: 'Répondre', mic: 'Micro', camera: 'Caméra', hangup: 'Raccrocher',
+      audio: 'Audio', audioIn: 'Micro', audioOut: 'Écouter sur', audioHint: 'Sur iPhone, choisis tes AirPods ou ton casque Bluetooth comme micro : le son les suit.',
       callEveryone: 'Tout le monde', offline: 'Hors ligne', online: 'En ligne', noContacts: 'Aucun contact pour l\'instant.', noContactsAdmin: 'Ouvre les réglages (⚙️) pour appairer un autre Home Assistant.',
       noTargets: 'Rien à appeler sur ce Home Assistant.', calling: 'Appel de {0}…', ringingThere: 'Ça sonne…', connecting: 'Connexion…',
       incoming: '{0} vous appelle', incomingFrom: 'Appel vidéo · {0}',
@@ -314,6 +325,61 @@
     }
     close() { for (const pc of this.pcs.values()) pc.close(); this.pcs.clear(); this.pending.clear(); }
   }
+  // Where the call's sound goes and which microphone it uses. Phones give a web page no reliable output
+  // picker (iOS follows the microphone and its audio session), so this offers what the browser can do:
+  // the microphones it lists (on iOS a Bluetooth one, like AirPods, takes the sound with it), the outputs
+  // it can route to (setSinkId), and it follows a headset that connects or leaves during the call.
+  const AudioRoute = {
+    HEADSET: /airpods|bluetooth|headset|headphone|casque|[ée]couteur|buds|hands-?free|\bbt\b/i,
+    isHeadset(d) { return this.HEADSET.test(d?.label || ''); },
+    async devices() {
+      if (!navigator.mediaDevices?.enumerateDevices) return { inputs: [], outputs: [] };
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const real = (d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
+      const inputs = all.filter((d) => d.kind === 'audioinput' && real(d));
+      const outputs = 'setSinkId' in HTMLMediaElement.prototype ? all.filter((d) => d.kind === 'audiooutput' && real(d)) : [];
+      return { inputs, outputs };
+    },
+    current(stream) { return stream?.getAudioTracks()[0]?.getSettings?.().deviceId || ''; },
+    // Switch the microphone of the local stream and of every connection that sends it.
+    async useInput(stream, deviceId, pcs) {
+      const old = stream.getAudioTracks()[0];
+      const fresh = await navigator.mediaDevices.getUserMedia({ audio: {
+        deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const track = fresh.getAudioTracks()[0];
+      for (const pc of pcs) {
+        for (const s of pc.getSenders()) if (s.track && s.track.kind === 'audio') await s.replaceTrack(track).catch(() => {});
+      }
+      if (old) { track.enabled = old.enabled; stream.removeTrack(old); old.stop(); }
+      stream.addTrack(track);
+      this.kick();
+      return track;
+    },
+    async useOutput(deviceId, elements) {
+      for (const el of elements) if (el && el.setSinkId) await el.setSinkId(deviceId).catch(() => {});
+      this.output = deviceId;
+    },
+    // iOS keeps the previous route until its audio session is set again (WebKit bug 282939).
+    kick() {
+      const s = navigator.audioSession;
+      if (!s) return;
+      try { s.type = 'auto'; s.type = 'play-and-record'; } catch (_) {}
+    },
+    // Prefer a headset: at the start of a call, and when one connects. Back to the default mic when it leaves.
+    async follow(stream, pcs, known) {
+      const { inputs } = await this.devices();
+      const ids = new Set(inputs.map((d) => d.deviceId));
+      const cur = this.current(stream);
+      const fresh = inputs.find((d) => this.isHeadset(d) && !known.has(d.deviceId));
+      let target = null;
+      if (fresh && fresh.deviceId !== cur) target = fresh.deviceId;
+      else if (cur && !ids.has(cur) && inputs.length) target = (inputs.find((d) => this.isHeadset(d)) || inputs[0]).deviceId;
+      known.clear(); ids.forEach((i) => known.add(i));
+      if (target) { await this.useInput(stream, target, pcs).catch(() => {}); return true; }
+      return false;
+    },
+    name(d, i, kind) { return d.label || `${kind} ${i + 1}`; },
+  };
   // A peer that does not trickle ICE candidates (a SIP PBX) needs them all in the answer itself.
   async function settled(pc, remoteSdp) {
     if (/\r?\na=ice-options:[^\r\n]*trickle/.test(remoteSdp || '')) return pc.localDescription;
@@ -624,8 +690,47 @@
     }
   }
 
+  // --- audio route ------------------------------------------------------------
+  const audioKnown = new Set();
+  const callPcs = () => [pc, ...(phone ? phone.pcs.values() : [])].filter(Boolean);
+  async function audioRefresh() {
+    if (!localStream) { $('btnAudio').hidden = true; return; }
+    const { inputs, outputs } = await AudioRoute.devices();
+    $('btnAudio').hidden = inputs.length < 2 && outputs.length < 2;
+  }
+  async function audioFollow() {
+    if (!localStream || !call) return;
+    await AudioRoute.follow(localStream, callPcs(), audioKnown);
+    audioRefresh();
+    if (!$('audioMenu').hidden) audioMenu();
+  }
+  async function audioMenu() {
+    const m = $('audioMenu');
+    const { inputs, outputs } = await AudioRoute.devices();
+    const cur = AudioRoute.current(localStream);
+    const row = (label, on, act) => { const b = h('button', {}, h('span', { class: 'ck', text: on ? '✓' : '' }), label); b.onclick = act; return b; };
+    m.replaceChildren(
+      inputs.length > 1 ? h('h4', { text: t('audioIn') }) : null,
+      ...(inputs.length > 1 ? inputs.map((d, i) => row(AudioRoute.name(d, i, t('audioIn')), d.deviceId === cur, async () => {
+        await AudioRoute.useInput(localStream, d.deviceId, callPcs()).catch((e) => console.warn('audio input', e));
+        audioMenu();
+      })) : []),
+      outputs.length > 1 ? h('h4', { text: t('audioOut') }) : null,
+      ...(outputs.length > 1 ? outputs.map((d, i) => row(AudioRoute.name(d, i, t('audioOut')), d.deviceId === (AudioRoute.output || ''), async () => {
+        await AudioRoute.useOutput(d.deviceId, [$('remote')]);
+        audioMenu();
+      })) : []),
+      /iPhone|iPad/.test(navigator.userAgent) ? h('p', { text: t('audioHint') }) : null,
+    );
+    m.hidden = false;
+  }
+  $('btnAudio').onclick = (e) => { e.stopPropagation(); if ($('audioMenu').hidden) audioMenu(); else $('audioMenu').hidden = true; };
+  document.addEventListener('click', (e) => { if (!$('audioMenu').contains(e.target)) $('audioMenu').hidden = true; });
+  if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { audioFollow(); });
+
   function enterCall() {
     ringStop(); show('call');
+    audioKnown.clear(); AudioRoute.kick(); setTimeout(audioFollow, 300);
     t0 = Date.now(); clearInterval(clock);
     clock = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
   }
@@ -633,6 +738,8 @@
     ringStop(); clearInterval(clock);
     if (pc) { pc.close(); pc = null; } if (phone) { phone.close(); phone = null; } pendingIce = []; stopMedia();
     $('btnMic').classList.remove('off'); $('btnCam').classList.remove('off'); $('net').textContent = '';
+    $('audioMenu').hidden = true; $('btnAudio').hidden = true; AudioRoute.output = '';
+    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; navigator.audioSession.type = 'auto'; } } catch (_) {}
   }
   const REASON = { hangup: 'endHangup', declined: 'endDeclined', missed: 'endMissed', busy: 'endBusy', unavailable: 'endUnavailable',
     offline: 'endOffline', disconnected: 'endDisconnected', cancelled: 'endCancelled', taken: 'endTaken' };
