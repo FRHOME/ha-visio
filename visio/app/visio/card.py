@@ -6,6 +6,7 @@ incoming-call banner works on every dashboard and <ha-visio-card> is available.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from pathlib import Path
@@ -32,7 +33,8 @@ async def install_card(ha: HomeAssistant, config_dir: Path = HA_CONFIG) -> None:
         dst.write_bytes(src)
         log.info("Dashboard module written to %s", dst)
     await ha.load_slug()
-    url = f"{URL_BASE}?v={VERSION}&slug={ha.slug or ''}"
+    # The content hash changes the URL whenever the module changes, so browsers and the apps never keep an old copy.
+    url = f"{URL_BASE}?v={VERSION}-{hashlib.sha1(src).hexdigest()[:8]}&slug={ha.slug or ''}"
     try:
         (resources,) = await ha.core_ws({"type": "lovelace/resources"})
         mine = [r for r in resources or [] if str(r.get("url", "")).split("?")[0] == URL_BASE]

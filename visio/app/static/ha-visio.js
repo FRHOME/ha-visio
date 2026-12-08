@@ -215,6 +215,7 @@ class CallMedia {
   async devices() {
     const all = navigator.mediaDevices?.enumerateDevices ? await navigator.mediaDevices.enumerateDevices().catch(() => []) : [];
     this.cameras = all.filter((d) => d.kind === 'videoinput').length;
+    this.headset = this.hasHeadset(all);
     const sink = 'setSinkId' in HTMLMediaElement.prototype;
     const rx = all.find((d) => d.kind === 'audiooutput' && /receiver|earpiece|[ée]couteur|r[ée]cepteur|^iphone$/i.test(d.label)
       && !/speaker|haut-parleur/i.test(d.label));
@@ -241,9 +242,36 @@ class CallMedia {
     this.override = '';
     if (id === '' || id === this.receiver) this.setSpeaker(id === ''); else this.override = id;
   }
-  async applySink(elements) {
-    const id = this.sink();
-    for (const el of elements) if (el && el.setSinkId && el.sinkId !== id) await el.setSinkId(id).catch(() => {});
+  // The call's sound plays in one <audio> element of its own (the <video> stays muted): iOS routes a
+  // call through the output picked on that element, the earpiece only when it is picked there.
+  get player() {
+    if (!this._player) {
+      const a = document.createElement('audio');
+      a.autoplay = true; a.setAttribute('playsinline', ''); a.style.display = 'none';
+      document.body.appendChild(a);
+      this._player = a;
+    }
+    return this._player;
+  }
+  play(remote) {
+    const a = this.player;
+    const tracks = remote ? remote.getAudioTracks() : [];
+    const cur = a.srcObject ? a.srcObject.getAudioTracks() : [];
+    if (tracks.length !== cur.length || tracks.some((t, i) => t !== cur[i])) a.srcObject = tracks.length ? new MediaStream(tracks) : null;
+    if (a.srcObject) a.play().catch(() => {});
+    return this.applySink();
+  }
+  async applySink() {
+    const a = this.player, id = this.sink();
+    if (!a.setSinkId || a.sinkId === id) return;
+    await a.setSinkId(id).catch((e) => console.warn('[HA Visio] setSinkId', e));
+    // iOS picks the route when the audio session is set: set it again so the new output applies now.
+    try { const s = navigator.audioSession; if (s) { s.type = 'auto'; s.type = 'play-and-record'; } } catch (_) {}
+  }
+  // A headset (AirPods, Bluetooth, wired): any device that is not the phone's own.
+  hasHeadset(all) {
+    const own = /iphone|haut-parleur|speaker|r[ée]cepteur|receiver|par d[ée]faut|default|built-in|int[ée]gr/i;
+    return all.some((d) => (d.kind === 'audioinput' || d.kind === 'audiooutput') && d.label && !own.test(d.label));
   }
   attach(pc, offerer) {
     for (const tr of this.stream.getTracks()) pc.addTrack(tr, this.stream);
@@ -298,6 +326,7 @@ class CallMedia {
   }
   setSpeaker(on) { this.speaker = on; this._speakerSet = true; this.override = ''; }
   close() {
+    if (this._player) { this._player.srcObject = null; }
     this.stream?.getTracks().forEach((tr) => tr.stop());
     try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; navigator.audioSession.type = 'auto'; } } catch (_) {}
     this.reset(); this._speakerSet = false;
@@ -369,7 +398,7 @@ class VisioClient extends EventTarget {
     await AudioRoute.useInput(this.local, id, this.pcs()).catch((e) => console.warn('[HA Visio] audio input', e));
     await this.audioRefresh();
   }
-  setOutput(id) { this.media.choose(id); this.emit(); }
+  setOutput(id) { this.media.choose(id); this.media.applySink(); this.emit(); }
 
   get hass() { return document.querySelector('home-assistant')?.hass || this._hass; }
   setHass(h) {
@@ -463,6 +492,7 @@ class VisioClient extends EventTarget {
   addRemote(track) {
     if (!this.remote) this.remote = new MediaStream();
     if (!this.remote.getTracks().includes(track)) this.remote.addTrack(track);
+    this.media.play(this.remote);
     track.onmute = track.onunmute = track.onended = () => this.emit();
     this.emit();
   }
@@ -475,7 +505,7 @@ class VisioClient extends EventTarget {
   async speaker() {
     if (!this.media.canEarpiece) await this.media.devices();
     if (!this.media.canEarpiece) { this.say('noEarpiece'); return; }
-    this.media.setSpeaker(!this.media.speaker); this.emit();
+    this.media.setSpeaker(!this.media.speaker); await this.media.applySink(); this.emit();
   }
   stopMedia() { this.media.close(); this.local = null; this.remote = null; this.remoteCam = null; }
   toggle(kind) {
@@ -752,11 +782,11 @@ class VisioOverlay extends HTMLElement {
       const hasMic = client.has('mic');
       const showRemote = client.remoteVideo();
       const m = client.media;
-      const headset = client.audio.inputs.length > 1 || client.audio.outputs.length > 2;
+      const headset = !!m.headset;
       html = `${client.mini ? '' : '<div class="backdrop" id="backdrop"></div>'}
         <div class="win ${client.mini ? 'mini' : 'big'}" id="win" style="${client.mini && this.pos ? `right:auto;bottom:auto;left:${this.pos.x}px;top:${this.pos.y}px` : ''}">
           <div class="placeholder"><div class="avatar">${esc(initial(c.name))}</div>${client.mini ? '' : `<b class="pname">${esc(c.name)}</b>`}</div>
-          <video class="remote" id="remote" autoplay playsinline ${client.remote && showRemote ? '' : 'style="opacity:0"'}></video>
+          <video class="remote" id="remote" autoplay playsinline muted ${client.remote && showRemote ? '' : 'style="opacity:0"'}></video>
           ${hasLocalVideo ? `<video class="local" id="local" autoplay playsinline muted style="transform:${m.facing === 'user' ? 'scaleX(-1)' : 'none'}"></video>` : ''}
           <div class="top"><b>${esc(c.name)}</b><span>${esc(c.sub)} · <span id="clock" style="display:inline">${fmt(Math.floor((Date.now() - c.t0) / 1000))}</span></span></div>
           ${client.unstable ? `<div class="warn">${esc(t('unstable'))}</div>` : ''}
@@ -804,7 +834,7 @@ class VisioOverlay extends HTMLElement {
     const remote = $('remote'), local = $('local');
     if (remote && client.remote) {
       remote.srcObject = client.remote;
-      client.media.applySink([remote]);
+
       remote.play().catch(() => {});
     }
     if (local && client.local) local.srcObject = client.local;

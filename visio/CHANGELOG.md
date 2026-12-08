@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- Dashboards really load the new module after an update: its address now changes with its content. Until now it kept the 0.5.4 address, so phones and browsers kept showing the old call screen.
+- The call's sound plays in an audio element of its own, and iOS applies the chosen output (earpiece or loudspeaker) at once.
+- The headset button shows only when a headset is connected, not for the phone's own speaker and earpiece.
+- A test checks that the add-on, its server and its integration announce the same version.
+
 ## 0.6.0
 
 Calls now work like a phone app.

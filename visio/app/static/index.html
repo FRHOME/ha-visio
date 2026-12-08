@@ -164,7 +164,7 @@
 
 <!-- In call -->
 <section class="screen" id="call">
-  <video id="remote" autoplay playsinline></video>
+  <video id="remote" autoplay playsinline muted></video>
   <div id="peer"><div class="avatar" id="peerInitial"></div><h1 id="peerName"></h1><p class="sub" id="peerSub"></p></div>
   <video id="local" autoplay playsinline muted></video>
   <div id="timer">00:00</div>
@@ -440,6 +440,7 @@
     async devices() {
       const all = navigator.mediaDevices?.enumerateDevices ? await navigator.mediaDevices.enumerateDevices().catch(() => []) : [];
       this.cameras = all.filter((d) => d.kind === 'videoinput').length;
+      this.headset = this.hasHeadset(all);
       const sink = 'setSinkId' in HTMLMediaElement.prototype;
       const rx = all.find((d) => d.kind === 'audiooutput' && /receiver|earpiece|[ée]couteur|r[ée]cepteur|^iphone$/i.test(d.label)
         && !/speaker|haut-parleur/i.test(d.label));
@@ -466,9 +467,36 @@
       this.override = '';
       if (id === '' || id === this.receiver) this.setSpeaker(id === ''); else this.override = id;
     }
-    async applySink(elements) {
-      const id = this.sink();
-      for (const el of elements) if (el && el.setSinkId && el.sinkId !== id) await el.setSinkId(id).catch(() => {});
+    // The call's sound plays in one <audio> element of its own (the <video> stays muted): iOS routes a
+    // call through the output picked on that element, the earpiece only when it is picked there.
+    get player() {
+      if (!this._player) {
+        const a = document.createElement('audio');
+        a.autoplay = true; a.setAttribute('playsinline', ''); a.style.display = 'none';
+        document.body.appendChild(a);
+        this._player = a;
+      }
+      return this._player;
+    }
+    play(remote) {
+      const a = this.player;
+      const tracks = remote ? remote.getAudioTracks() : [];
+      const cur = a.srcObject ? a.srcObject.getAudioTracks() : [];
+      if (tracks.length !== cur.length || tracks.some((t, i) => t !== cur[i])) a.srcObject = tracks.length ? new MediaStream(tracks) : null;
+      if (a.srcObject) a.play().catch(() => {});
+      return this.applySink();
+    }
+    async applySink() {
+      const a = this.player, id = this.sink();
+      if (!a.setSinkId || a.sinkId === id) return;
+      await a.setSinkId(id).catch((e) => console.warn('[HA Visio] setSinkId', e));
+      // iOS picks the route when the audio session is set: set it again so the new output applies now.
+      try { const s = navigator.audioSession; if (s) { s.type = 'auto'; s.type = 'play-and-record'; } } catch (_) {}
+    }
+    // A headset (AirPods, Bluetooth, wired): any device that is not the phone's own.
+    hasHeadset(all) {
+      const own = /iphone|haut-parleur|speaker|r[ée]cepteur|receiver|par d[ée]faut|default|built-in|int[ée]gr/i;
+      return all.some((d) => (d.kind === 'audioinput' || d.kind === 'audiooutput') && d.label && !own.test(d.label));
     }
     attach(pc, offerer) {
       for (const tr of this.stream.getTracks()) pc.addTrack(tr, this.stream);
@@ -523,6 +551,7 @@
     }
     setSpeaker(on) { this.speaker = on; this._speakerSet = true; this.override = ''; }
     close() {
+      if (this._player) { this._player.srcObject = null; }
       this.stream?.getTracks().forEach((tr) => tr.stop());
       try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; navigator.audioSession.type = 'auto'; } } catch (_) {}
       this.reset(); this._speakerSet = false;
@@ -833,7 +862,7 @@
     const mic = localStream && localStream.getAudioTracks()[0];
     $('btnMic').classList.toggle('off', !!mic && !mic.enabled);
     $('peer').hidden = remoteCam !== false && remoteHasVideo(remoteStream);
-    media.applySink([$('remote')]);
+    media.play(remoteStream);
   }
   function makePc(offerer) {
     pc = new RTCPeerConnection({ iceServers: S.ice });
@@ -874,7 +903,8 @@
   async function audioRefresh() {
     if (!localStream) { $('btnAudio').hidden = true; return; }
     const { inputs, outputs } = await AudioRoute.devices();
-    $('btnAudio').hidden = inputs.length < 2 && outputs.length < 2 && !AudioRoute.IOS;
+    await media.devices();
+    $('btnAudio').hidden = !media.headset;
   }
   async function audioFollow() {
     if (!localStream || !call) return;
