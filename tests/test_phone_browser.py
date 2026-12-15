@@ -1,14 +1,18 @@
-"""End-to-end: a real Chrome wall tablet calls Lucas, and a "phone" answers through the integration link.
+"""End-to-end: a real Chrome wall tablet calls Alice, and a "phone" answers through the integration link.
 
 The phone is a Chrome page doing what the Home Assistant iOS app does with a camera that has two-way
 audio: one connection offering to receive audio and video, one offering to send its microphone. The
 test plays the HA Visio integration between that page and the add-on (offers, answers, candidates).
 Checks that the tablet's camera reaches the phone and the phone's microphone reaches the tablet.
 """
+import re
 import asyncio, json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 import aiohttp
 from playwright.async_api import async_playwright
+
+# The version Core reports for the loaded integration: the add-on's own.
+ADDON_VERSION = re.search(r'^version:\s*"([^"]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "visio", "config.yaml")).read(), re.M).group(1)
 
 sys.path.insert(0, HERE)
 from test_phone import Integration  # noqa: E402
@@ -64,11 +68,11 @@ true;
 
 
 def launch():
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse; mkdir -p {SHOTS}", shell=True)
-    env = {**os.environ, "FAKE_INTEGRATION_VERSION": "0.5.4"}
+    subprocess.run(f"rm -rf /tmp/visio-north /tmp/visio-south; mkdir -p {SHOTS}", shell=True)
+    env = {**os.environ, "FAKE_INTEGRATION_VERSION": ADDON_VERSION}
     for port, log in ((19000, "/tmp/visio-sup-a.log"), (29000, "/tmp/visio-sup-b.log")):
         procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), str(port), log], env=env))
-    for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):
+    for name, ing, peer, sup in (("north", 18099, 18100, 19000), ("south", 28099, 28100, 29000)):
         procs.append(subprocess.Popen([os.path.join(HERE, "run.sh"), name, str(ing), str(peer), str(sup)]))
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_frontend.py"), "28300", "28099", "tab"]))
     time.sleep(2.5)
@@ -81,14 +85,14 @@ async def main():
                 assert r.status == 200, await r.text()
                 return await r.json()
         await post(B, "/api/endpoints", {"name": "Tablette", "kind": "screen", "match_user_agent": "KioskSatellite"})
-        await post(A, "/api/endpoints", {"name": "Lucas", "kind": "person", "match_users": ["lucas"]})
+        await post(A, "/api/endpoints", {"name": "Alice", "kind": "person", "match_users": ["alice"]})
         inv = await post(A, "/api/invite", {"url": "http://127.0.0.1:18100"})
         await post(B, "/api/join", {"code": inv["code"], "url": "http://127.0.0.1:28100"})
         await asyncio.sleep(3)
-        token = json.load(open("/tmp/visio-paris/visio.json"))["integration_token"]
+        token = json.load(open("/tmp/visio-north/visio.json"))["integration_token"]
         integ = Integration(s, token)
         await integ.open()
-        toulouse = (await integ.expect("contacts"))["contacts"][0]["id"]
+        south = (await integ.expect("contacts"))["contacts"][0]["id"]
 
         async with async_playwright() as p:
             browser = await p.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=[
@@ -105,10 +109,10 @@ async def main():
             await phone.set_content('<video id="v" autoplay playsinline muted></video>')
             await phone.evaluate(PHONE_JS)
 
-            await tab.locator(".target", has_text="Lucas").locator(".kind").last.click()
+            await tab.locator(".target", has_text="Alice").locator(".kind").last.click()
             await asyncio.sleep(1.5)
             print("Call page: phone answers")
-            await answer_on_phone(integ, phone, toulouse, "rx", "mic")
+            await answer_on_phone(integ, phone, south, "rx", "mic")
             tracks = await tab.evaluate("(() => { const s = document.getElementById('remote').srcObject; return s ? s.getAudioTracks().length : 0; })()")
             check(tracks == 1, "the tablet plays the phone's microphone")
             await tab.screenshot(path=f"{SHOTS}/phone_tablet.png")
@@ -126,10 +130,10 @@ async def main():
             await card.goto("http://127.0.0.1:28300/")
             await card.locator("ha-visio-card button[data-e]:not([disabled])").first.wait_for(timeout=15000)
             await asyncio.sleep(3.5)  # past the previous call's end note
-            await card.locator("ha-visio-card .pill", has_text="Lucas").locator("button.kind").last.click()
+            await card.locator("ha-visio-card .pill", has_text="Alice").locator("button.kind").last.click()
             await asyncio.sleep(1.5)
             await phone.evaluate("phone.reset()")
-            await answer_on_phone(integ, phone, toulouse, "rx2", "mic2")
+            await answer_on_phone(integ, phone, south, "rx2", "mic2")
             tracks = await card.evaluate("(() => { const v = document.querySelector('ha-visio-overlay').shadowRoot.querySelector('video.remote'); return v && v.srcObject ? v.srcObject.getAudioTracks().length : 0; })()")
             check(tracks == 1, "the dashboard plays the phone's microphone")
             await card.screenshot(path=f"{SHOTS}/phone_dashboard.png")
@@ -141,15 +145,15 @@ async def main():
             await browser.close()
 
 
-async def answer_on_phone(integ, phone, toulouse, rx, mic_session):
+async def answer_on_phone(integ, phone, south, rx, mic_session):
     if True:
         if True:
             offer = await phone.evaluate("phone.open('rx', 'receive')")
-            check(await integ.offer(toulouse, rx, offer) is None, "receive offer answers the call")
+            check(await integ.offer(south, rx, offer) is None, "receive offer answers the call")
             answer = await integ.expect("answer")
             await phone.evaluate("([s, sdp]) => phone.answer(s, sdp)", ["rx", answer["sdp"]])
             mic = await phone.evaluate("phone.open('mic', 'microphone')")
-            check(await integ.offer(toulouse, mic_session, mic) is None, "microphone offer joins the call")
+            check(await integ.offer(south, mic_session, mic) is None, "microphone offer joins the call")
             answer = await integ.expect("answer")
             await phone.evaluate("([s, sdp]) => phone.answer(s, sdp)", ["mic", answer["sdp"]])
 

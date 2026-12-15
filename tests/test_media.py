@@ -50,7 +50,7 @@ async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(args=[
             "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
-        ca = await browser.new_context(locale="fr-FR", extra_http_headers={"X-Remote-User-Name": "lucas"})
+        ca = await browser.new_context(locale="fr-FR", extra_http_headers={"X-Remote-User-Name": "alice"})
         cb = await browser.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 13) KioskSatellite/1.4 Chrome/120")
         pa, pb = await ca.new_page(), await cb.new_page()
         errors = []

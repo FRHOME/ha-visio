@@ -1,12 +1,15 @@
 """Integration test: a phone answers a call through the HA Visio integration link.
 
-Paris has the integration (faked here: it speaks the link's protocol over its WebSocket); Toulouse's
-wall tablet calls Lucas in Paris, and the phone answers with two WebRTC offers (receive, microphone),
+North has the integration (faked here: it speaks the link's protocol over its WebSocket); South's
+wall tablet calls Alice in North, and the phone answers with two WebRTC offers (receive, microphone),
 the way the Home Assistant iOS app opens a camera's stream with two-way audio.
 """
-import asyncio, json, os, subprocess, sys, time
+import asyncio, json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 import aiohttp
+
+# The version Core reports for the loaded integration: the add-on's own.
+ADDON_VERSION = re.search(r'^version:\s*"([^"]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "visio", "config.yaml")).read(), re.M).group(1)
 
 sys.path.insert(0, HERE)
 from test_two_instances import Browser, api, check, remote, wait_online  # noqa: E402
@@ -54,20 +57,20 @@ async def main():
     async with aiohttp.ClientSession() as s:
         print("Setup")
         _, tab = await api(s, B, "POST", "/api/endpoints", {"name": "Tablette", "kind": "screen", "match_user_agent": "KioskSatellite"})
-        _, lucas = await api(s, A, "POST", "/api/endpoints", {"name": "Lucas", "kind": "person", "match_users": ["lucas"]})
+        _, alice = await api(s, A, "POST", "/api/endpoints", {"name": "Alice", "kind": "person", "match_users": ["alice"]})
         _, inv = await api(s, A, "POST", "/api/invite", {"url": A_PEER})
         await api(s, B, "POST", "/api/join", {"code": inv["code"], "url": B_PEER})
         sa = await wait_online(s, A); sb = await wait_online(s, B)
-        toulouse_id, paris_id = sa["contacts"][0]["id"], sb["contacts"][0]["id"]
+        south_id, north_id = sa["contacts"][0]["id"], sb["contacts"][0]["id"]
 
         print("Integration installed by the add-on")
-        cc = "/tmp/visio-paris/haconfig/custom_components/ha_visio"
+        cc = "/tmp/visio-north/haconfig/custom_components/ha_visio"
         for _ in range(60):
             if os.path.exists(cc + "/addon.json"):
                 break
             await asyncio.sleep(0.25)
         link = json.load(open(cc + "/addon.json"))
-        token = json.load(open("/tmp/visio-paris/visio.json"))["integration_token"]
+        token = json.load(open("/tmp/visio-north/visio.json"))["integration_token"]
         check(link["token"] == token and link["url"] == "http://127.0.0.1:18099/integration/ws", "addon.json gives the link and its secret")
         check(os.path.exists(cc + "/camera.py") and json.load(open(cc + "/manifest.json"))["version"] == link["version"],
               "integration files copied, same version as the add-on")
@@ -78,30 +81,30 @@ async def main():
 async def phone_flow():
     async with aiohttp.ClientSession() as s:
         sa = remote((await api(s, A, "GET", "/api/state"))[1]); sb = remote((await api(s, B, "GET", "/api/state"))[1])
-        toulouse_id, paris_id = sa["contacts"][0]["id"], sb["contacts"][0]["id"]
-        lucas_id = sb["contacts"][0]["endpoints"][0]["id"]
-        token = json.load(open("/tmp/visio-paris/visio.json"))["integration_token"]
+        south_id, north_id = sa["contacts"][0]["id"], sb["contacts"][0]["id"]
+        alice_id = sb["contacts"][0]["endpoints"][0]["id"]
+        token = json.load(open("/tmp/visio-north/visio.json"))["integration_token"]
 
         integ = Integration(s, token)
         await integ.open()
         contacts = await integ.expect("contacts")
-        check(contacts["contacts"] == [{"id": toulouse_id, "name": "toulouse", "online": True}], "integration gets the contacts")
-        check(contacts["endpoints"] == ["Lucas"], "integration gets this home's screens and people")
+        check(contacts["contacts"] == [{"id": south_id, "name": "south", "online": True}], "integration gets the contacts")
+        check(contacts["endpoints"] == ["Alice"], "integration gets this home's screens and people")
 
         print("Phone answers: two offers, candidates, hang-up")
         tablet = Browser(s, B, {"User-Agent": "Mozilla/5.0 KioskSatellite/1.0"})
-        screen = Browser(s, A, {"X-Remote-User-Name": "lucas"})
+        screen = Browser(s, A, {"X-Remote-User-Name": "alice"})
         await tablet.open(); await screen.open()
         open(SUP_LOG_A, "w").close()
-        check(await integ.offer(toulouse_id, "s0") == "no_call", "no call: offer refused")
-        await tablet.send(type="call", contact=paris_id, endpoint=lucas_id)
+        check(await integ.offer(south_id, "s0") == "no_call", "no call: offer refused")
+        await tablet.send(type="call", contact=north_id, endpoint=alice_id)
         call_id = (await tablet.expect("calling"))["call"]
         await screen.expect("incoming")
         await asyncio.sleep(0.5)
         inc = events("ha_visio_incoming")
-        check(inc and inc[0]["contact_id"] == toulouse_id and inc[0]["ring_duration"] == 3, "ha_visio_incoming names the contact")
+        check(inc and inc[0]["contact_id"] == south_id and inc[0]["ring_duration"] == 3, "ha_visio_incoming names the contact")
 
-        check(await integ.offer(toulouse_id, "s1", "v=0 receive") is None, "first offer answers the call")
+        check(await integ.offer(south_id, "s1", "v=0 receive") is None, "first offer answers the call")
         await screen.expect("taken")
         acc = await tablet.expect("accepted")
         check(acc.get("phone") is True, "caller told the phone makes the offers")
@@ -109,7 +112,7 @@ async def phone_flow():
         check(sig["data"] == {"session": "s1", "sdp": {"type": "offer", "sdp": "v=0 receive"}}, "caller gets the phone's offer")
         await asyncio.sleep(0.3)
         ans = events("ha_visio_answered")
-        check(ans and ans[-1]["phone"] is True and ans[-1]["contact_id"] == toulouse_id, "ha_visio_answered says a phone answered")
+        check(ans and ans[-1]["phone"] is True and ans[-1]["contact_id"] == south_id, "ha_visio_answered says a phone answered")
 
         await tablet.send(type="signal", call=call_id, data={"session": "s1", "sdp": {"type": "answer", "sdp": "v=0 answer"}})
         a = await integ.expect("answer")
@@ -122,7 +125,7 @@ async def phone_flow():
         sig = await tablet.expect("signal")
         check(sig["data"] == {"session": "s1", "ice": ice}, "caller gets the phone's candidates")
 
-        check(await integ.offer(toulouse_id, "s2", "v=0 microphone") is None, "second offer (microphone) joins the call")
+        check(await integ.offer(south_id, "s2", "v=0 microphone") is None, "second offer (microphone) joins the call")
         sig = await tablet.expect("signal")
         check(sig["data"]["session"] == "s2" and sig["data"]["sdp"]["sdp"] == "v=0 microphone", "caller gets the microphone offer")
 
@@ -134,10 +137,10 @@ async def phone_flow():
         check(end["reason"] == "hangup", "closing the last connection hangs up")
         await asyncio.sleep(0.3)
         ended = events("ha_visio_ended")
-        check(ended and ended[-1]["contact_id"] == toulouse_id, "ha_visio_ended names the contact")
+        check(ended and ended[-1]["contact_id"] == south_id, "ha_visio_ended names the contact")
 
         print("Phone declines")
-        await tablet.send(type="call", contact=paris_id, endpoint=lucas_id)
+        await tablet.send(type="call", contact=north_id, endpoint=alice_id)
         call_id = (await tablet.expect("calling"))["call"]
         await screen.expect("incoming")
         await integ.ws.send_json({"type": "end", "call": call_id, "reason": "hangup"})
@@ -148,21 +151,21 @@ async def phone_flow():
         check(end["reason"] == "declined", "decline ends the ringing call")
 
         print("Caller hangs up a call carried by the phone")
-        await tablet.send(type="call", contact=paris_id, endpoint=lucas_id)
+        await tablet.send(type="call", contact=north_id, endpoint=alice_id)
         call_id = (await tablet.expect("calling"))["call"]
         await screen.expect("incoming")
-        check(await integ.offer(toulouse_id, "s3") is None, "phone answers")
+        check(await integ.offer(south_id, "s3") is None, "phone answers")
         await tablet.expect("accepted")
         await tablet.send(type="hangup", call=call_id)
         gone = await integ.expect("ended")
         check(gone["call"] == call_id and gone["sessions"] == ["s3"], "integration told the call ended, with its sessions")
 
         print("A screen answered first")
-        await tablet.send(type="call", contact=paris_id, endpoint=lucas_id)
+        await tablet.send(type="call", contact=north_id, endpoint=alice_id)
         inc = await screen.expect("incoming")
         await screen.send(type="accept", call=inc["call"])
         await tablet.expect("accepted")
-        check(await integ.offer(toulouse_id, "s4") == "no_call", "phone cannot take a call already answered")
+        check(await integ.offer(south_id, "s4") == "no_call", "phone cannot take a call already answered")
         await screen.send(type="hangup", call=inc["call"])
 
 
@@ -188,11 +191,11 @@ async def run_all():
 
 
 if __name__ == "__main__":
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse {SUP_LOG_A} /tmp/visio-sup-b.log", shell=True)
-    env = {**os.environ, "FAKE_INTEGRATION_VERSION": "0.5.4"}
+    subprocess.run(f"rm -rf /tmp/visio-north /tmp/visio-south {SUP_LOG_A} /tmp/visio-sup-b.log", shell=True)
+    env = {**os.environ, "FAKE_INTEGRATION_VERSION": ADDON_VERSION}
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), "19000", SUP_LOG_A], env=env))
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), "29000", "/tmp/visio-sup-b.log"]))
-    for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):
+    for name, ing, peer, sup in (("north", 18099, 18100, 19000), ("south", 28099, 28100, 29000)):
         procs.append(subprocess.Popen([os.path.join(HERE, "run.sh"), name, str(ing), str(peer), str(sup)]))
     time.sleep(2)
     try:

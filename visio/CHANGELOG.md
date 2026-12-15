@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3
+
+- Add-on icon and logo.
+- Documentation: what each phone app supports today (regular notification with Answer and Decline everywhere; native CallKit calls only with an iOS app that has incoming-call support), sound on iPhone, network requirements without any vendor-specific setup.
+- README rewritten for sharing: features, how it works, requirements, known limitations, how to run the tests.
+- Tests use neutral names and the add-on's current version.
+
 ## 0.6.2
 
 - iPhone and iPad: the call screen no longer offers a speaker button or an output menu. Tests on a real iPhone showed that iOS ignores the output a web page picks: the sound stays on the loudspeaker, or on a connected headset (AirPods, wired), which iOS picks by itself. The earpiece will come with native calls in the companion app (CallKit).
@@ -25,7 +32,7 @@ Calls now work like a phone app.
 
 ## 0.5.7
 
-- Phones: a new option, **Phones with incoming calls (CallKit)**, says which phones have a Home Assistant app that rings like a real call. The other phones now get a clear, time-sensitive notification ("Lucas (Toulouse) is calling") with **Answer**, which opens the call in Home Assistant, and **Decline**, instead of a raw `incoming_call` notification.
+- Phones: a new option, **Phones with incoming calls (CallKit)**, says which phones have a Home Assistant app that rings like a real call. The other phones now get a clear, time-sensitive notification ("Alice (South) is calling") with **Answer**, which opens the call in Home Assistant, and **Decline**, instead of a raw `incoming_call` notification.
 - The caller is shown with their home when it differs (a person calling from another home).
 
 ## 0.5.6
@@ -45,7 +52,7 @@ Calls now work like a phone app.
 
 ## 0.5.3
 
-- A SIP phone shows the contact's name (e.g. "Toulouse") for calls from a contact, and the caller's name for local calls.
+- A SIP phone shows the contact's name (e.g. "South") for calls from a contact, and the caller's name for local calls.
 
 ## 0.5.2
 

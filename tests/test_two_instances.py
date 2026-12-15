@@ -1,4 +1,4 @@
-"""Integration test: two HA Visio instances (Paris, Toulouse) on localhost."""
+"""Integration test: two HA Visio instances (North, South) on localhost."""
 import asyncio, json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 import aiohttp
@@ -77,7 +77,7 @@ async def main():
             "kiosk_url": "http://127.0.0.1:2325/", "open_service": "esphome.ks_tab_open_url",
             "close_service": "esphome.ks_tab_close_url", "turn_off": "switch.screensaver"})
         check(st == 200 and tab["kiosk_url"] == "http://127.0.0.1:2325", "B: tablet endpoint saved")
-        st, lucas = await api(s, A, "POST", "/api/endpoints", {"name": "Lucas", "kind": "person", "match_users": ["lucas"], "icon": "mdi:account"})
+        st, alice = await api(s, A, "POST", "/api/endpoints", {"name": "Alice", "kind": "person", "match_users": ["alice"], "icon": "mdi:account"})
         check(st == 200, "A: person endpoint saved")
         st, _ = await api(s, A, "POST", "/api/endpoints", {"name": "x", "match_user_agent": "(("})
         check(st == 400, "invalid regex rejected")
@@ -89,7 +89,7 @@ async def main():
             if any(x["path"] == "ws:lovelace/resources/create" for x in reg) and any(x["path"] == "/core/api/states/sensor.ha_visio" for x in reg):
                 break
             await asyncio.sleep(0.25)
-        js = "/tmp/visio-toulouse/haconfig/www/ha-visio/ha-visio.js"
+        js = "/tmp/visio-south/haconfig/www/ha-visio/ha-visio.js"
         check(os.path.exists(js), "ha-visio.js copied to /config/www/ha-visio")
         created = [x for x in reg if x["path"] == "ws:lovelace/resources/create"]
         check(created and created[0]["body"]["url"].startswith("/local/ha-visio/ha-visio.js?v=") and "slug=test_visio" in created[0]["body"]["url"], "Lovelace resource registered")
@@ -102,7 +102,7 @@ async def main():
         st, bad = await api(s, B, "POST", "/api/join", {"code": "HAV1.garbage", "url": B_PEER})
         check(st == 400, "B: damaged code rejected")
         st, joined = await api(s, B, "POST", "/api/join", {"code": inv["code"], "url": B_PEER})
-        check(st == 200 and joined["name"] == "paris", f"B: joined A ({joined})")
+        check(st == 200 and joined["name"] == "north", f"B: joined A ({joined})")
         st, again = await api(s, B, "POST", "/api/join", {"code": inv["code"], "url": B_PEER})
         check(st == 400, "invitation is single-use")
         sa = await wait_online(s, A); sb = await wait_online(s, B)
@@ -110,12 +110,12 @@ async def main():
         check(sb["contacts"] and sb["contacts"][0]["online"], "B sees A online")
         b_id, a_id = sa["contacts"][0]["id"], sb["contacts"][0]["id"]
         check([e["name"] for e in sa["contacts"][0]["endpoints"]] == ["Tablette salon"], "A got B's endpoints")
-        check([e["name"] for e in sb["contacts"][0]["endpoints"]] == ["Lucas"], "B got A's endpoints")
+        check([e["name"] for e in sb["contacts"][0]["endpoints"]] == ["Alice"], "B got A's endpoints")
         check("secret" not in json.dumps(sa), "no secret in API output")
 
         print("Call A → B tablet, answered")
         open(SUP_LOG_B, "w").close()
-        caller = Browser(s, A, {"X-Remote-User-Name": "lucas", "X-Remote-User-Display-Name": "Lucas"})
+        caller = Browser(s, A, {"X-Remote-User-Name": "alice", "X-Remote-User-Display-Name": "Alice"})
         tablet = Browser(s, B, {"User-Agent": "Mozilla/5.0 KioskSatellite/1.0"})
         other = Browser(s, B, {"User-Agent": "Firefox", "X-Remote-User-Name": "maman"})
         await caller.open(); w = await tablet.open(); await other.open()
@@ -127,7 +127,7 @@ async def main():
         await caller.send(type="call", contact=b_id, endpoint=tab["id"])
         c = await caller.expect("calling")
         inc = await tablet.expect("incoming")
-        check(inc["from"] == "Lucas" and inc["contact"] == "paris", f"tablet rings: {inc['from']} · {inc['contact']}")
+        check(inc["from"] == "Alice" and inc["contact"] == "north", f"tablet rings: {inc['from']} · {inc['contact']}")
         await caller.expect("ringing")
         await asyncio.sleep(0.5)
         sup = [json.loads(l) for l in open(SUP_LOG_B)]
@@ -156,7 +156,7 @@ async def main():
         await tablet.send(type="call", contact=a_id, endpoint="*")
         await tablet.expect("calling")
         inc = await caller.expect("incoming")
-        check(inc["from"] == "Tablette salon" and inc["contact"] == "toulouse", f"Lucas rings: {inc['from']} · {inc['contact']}")
+        check(inc["from"] == "Tablette salon" and inc["contact"] == "south", f"Alice rings: {inc['from']} · {inc['contact']}")
         await caller.send(type="decline", call=inc["call"])
         e = await tablet.expect("ended")
         check(e["reason"] == "declined", "caller told it was declined")
@@ -192,7 +192,7 @@ async def main():
         print("Intercom: call inside the same instance")
         _, st_b = await api(s, B, "GET", "/api/state")
         local = [c for c in st_b["contacts"] if c.get("local")]
-        check(local and local[0]["name"] == "toulouse" and {e["name"] for e in local[0]["endpoints"]} >= {"Tablette salon"}, "local contact listed first with own endpoints")
+        check(local and local[0]["name"] == "south" and {e["name"] for e in local[0]["endpoints"]} >= {"Tablette salon"}, "local contact listed first with own endpoints")
         tablet = Browser(s, B, {"User-Agent": "Mozilla/5.0 KioskSatellite/1.0"})
         await tablet.open()
         papa = Browser(s, B, {"User-Agent": "Firefox", "X-Remote-User-Name": "papa", "X-Remote-User-Display-Name": "Papa"})
@@ -200,7 +200,7 @@ async def main():
         await papa.send(type="call", contact="local", endpoint=tab["id"])
         c = await papa.expect("calling")
         inc = await tablet.expect("incoming")
-        check(inc["from"] == "Papa" and inc["contact"] == "toulouse", f"tablet rings for a local call: {inc['from']} · {inc['contact']}")
+        check(inc["from"] == "Papa" and inc["contact"] == "south", f"tablet rings for a local call: {inc['from']} · {inc['contact']}")
         await papa.expect("ringing")
         await tablet.send(type="accept", call=inc["call"])
         await papa.expect("accepted")
@@ -233,11 +233,11 @@ async def main():
         check(st == 400, "invite needs an address")
 
         print("Restart B → reconnects with stored pairing")
-        procs["toulouse"].terminate(); procs["toulouse"].wait()
+        procs["south"].terminate(); procs["south"].wait()
         await asyncio.sleep(1)
         _, sa = await api(s, A, "GET", "/api/state"); sa = remote(sa)
         check(not sa["contacts"][0]["online"], "A sees B offline")
-        start("toulouse", 28099, 28100, 29000)
+        start("south", 28099, 28100, 29000)
         sa = await wait_online(s, A)
         check(sa["contacts"][0]["online"], "A sees B online again")
 
@@ -259,10 +259,10 @@ async def main():
 
 
 if __name__ == "__main__":
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse {SUP_LOG_B} /tmp/visio-sup-a.log", shell=True)
+    subprocess.run(f"rm -rf /tmp/visio-north /tmp/visio-south {SUP_LOG_B} /tmp/visio-sup-a.log", shell=True)
     sup_a = subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), "19000", "/tmp/visio-sup-a.log"])
     sup_b = subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), "29000", SUP_LOG_B])
-    start("paris", 18099, 18100, 19000); start("toulouse", 28099, 28100, 29000)
+    start("north", 18099, 18100, 19000); start("south", 28099, 28100, 29000)
     time.sleep(2)
     try:
         asyncio.run(main())

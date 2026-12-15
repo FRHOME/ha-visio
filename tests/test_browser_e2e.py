@@ -10,10 +10,10 @@ procs = []
 
 
 def launch():
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse; mkdir -p {SHOTS}", shell=True)
+    subprocess.run(f"rm -rf /tmp/visio-north /tmp/visio-south; mkdir -p {SHOTS}", shell=True)
     for port, log in ((19000, "/tmp/visio-sup-a.log"), (29000, "/tmp/visio-sup-b.log")):
         procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), str(port), log]))
-    for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):
+    for name, ing, peer, sup in (("north", 18099, 18100, 19000), ("south", 28099, 28100, 29000)):
         procs.append(subprocess.Popen([os.path.join(HERE, "run.sh"), name, str(ing), str(peer), str(sup)]))
     time.sleep(2)
 
@@ -28,7 +28,7 @@ async def setup():
         await post(B, "/api/endpoints", {"name": "Tablette salon", "kind": "screen", "match_user_agent": "KioskSatellite",
                                          "kiosk_url": "http://127.0.0.1:2325", "open_service": "esphome.ks_tab_open_url"})
         await post(B, "/api/endpoints", {"name": "Papa", "kind": "person", "match_users": ["papa"], "ring_all": False})
-        await post(A, "/api/endpoints", {"name": "Lucas", "kind": "person", "match_users": ["lucas"]})
+        await post(A, "/api/endpoints", {"name": "Alice", "kind": "person", "match_users": ["alice"]})
         inv = await post(A, "/api/invite", {"url": "http://127.0.0.1:18100"})
         await post(B, "/api/join", {"code": inv["code"], "url": "http://127.0.0.1:28100"})
 
@@ -40,7 +40,7 @@ async def main():
         browser = await p.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=[
             "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
         ca = await browser.new_context(viewport={"width": 1000, "height": 700}, locale="fr-FR",
-                                       extra_http_headers={"X-Remote-User-Name": "lucas", "X-Remote-User-Display-Name": "Lucas"})
+                                       extra_http_headers={"X-Remote-User-Name": "alice", "X-Remote-User-Display-Name": "Alice"})
         cb = await browser.new_context(viewport={"width": 1000, "height": 700}, locale="fr-FR",
                                        user_agent="Mozilla/5.0 (Linux; Android 13) KioskSatellite/1.4 Chrome/120")
         pa, pb = await ca.new_page(), await cb.new_page()
@@ -49,10 +49,10 @@ async def main():
             pg.on("pageerror", lambda e: errors.append(str(e)))
         await pa.goto(A + "/"); await pb.goto(B + "/")
         await pa.wait_for_selector(".target:not(.dim) .kind")
-        await pa.screenshot(path=f"{SHOTS}/1_home_paris.png")
+        await pa.screenshot(path=f"{SHOTS}/1_home_north.png")
         await pb.screenshot(path=f"{SHOTS}/1_home_tablet.png")
         labels = await pa.locator(".target").all_inner_texts()
-        print("Paris sees:", labels)
+        print("North sees:", labels)
         assert "settings hidden on tablet", await pb.locator("#btnSettings").is_hidden()
 
         await pa.locator(".target", has_text="Tablette salon").locator(".kind").last.click()
@@ -71,11 +71,11 @@ async def main():
         await pb.wait_for_selector("#end.on", timeout=8000)
         print("Tablet end screen:", await pb.locator("#endTitle").inner_text())
 
-        # reverse: tablet calls Paris "everyone"
+        # reverse: tablet calls North "everyone"
         await pb.wait_for_selector("#home.on", timeout=8000)
-        await pb.locator(".target", has_text="Lucas").locator(".kind").last.click()
+        await pb.locator(".target", has_text="Alice").locator(".kind").last.click()
         await pa.wait_for_selector("#in.on", timeout=8000)
-        print("Paris:", await pa.locator("#inTitle").inner_text(), "/", await pa.locator("#inSub").inner_text())
+        print("North:", await pa.locator("#inTitle").inner_text(), "/", await pa.locator("#inSub").inner_text())
         await pa.click("#btnDecline")
         await pb.wait_for_selector("#end.on", timeout=8000)
         print("Tablet end screen:", await pb.locator("#endTitle").inner_text())
@@ -94,7 +94,7 @@ async def main():
         # caller with no camera/mic at all (like a desktop PC): must still call and receive video
         nodev = await p.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}),
                                         args=["--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
-        cn = await nodev.new_context(locale="fr-FR", extra_http_headers={"X-Remote-User-Name": "lucas"})
+        cn = await nodev.new_context(locale="fr-FR", extra_http_headers={"X-Remote-User-Name": "alice"})
         pn = await cn.new_page()
         pn.on("pageerror", lambda e: errors.append(str(e)))
         await pb.goto(B + "/")

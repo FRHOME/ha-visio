@@ -7,7 +7,7 @@ Install the same add-on on each Home Assistant. Each one keeps its own directory
 ## How it works
 
 ```
- browser (Paris) ⇄ HA Visio Paris ⇄ ── peer link :8100 ── ⇄ HA Visio Toulouse ⇄ wall tablet (Toulouse)
+ browser (Home) ⇄ HA Visio Home ⇄ ── peer link :8100 ── ⇄ HA Visio Grandparents ⇄ wall tablet (Grandparents)
         └──────────────────── audio + video, peer-to-peer (WebRTC) ────────────────────┘
 ```
 
@@ -20,7 +20,7 @@ Install the same add-on on each Home Assistant. Each one keeps its own directory
 ### 1. On each Home Assistant
 
 1. Add the repository `https://github.com/FRHOME/ha-visio`, install **HA Visio**.
-2. In **Configuration**, set **Name of this Home Assistant** (e.g. `Paris`). Leave the rest as is.
+2. In **Configuration**, set **Name of this Home Assistant** (e.g. `Home`). Leave the rest as is.
 3. Start it and enable **Show in sidebar**.
 4. Open **Visio → ⚙️ → Screens & people here** and add what can be called here:
    - a **Screen** (wall tablet, kiosk): recognised by its browser User-Agent (open Visio on the tablet once and use *Use this browser*, or type e.g. `KioskSatellite`);
@@ -50,7 +50,7 @@ The add-on installs a dashboard module by itself (option `install_card`, on by d
 ```yaml
 type: custom:ha-visio-card
 title: Appeler          # optional, "" to hide the header
-contacts: [Toulouse]    # optional: only these contacts
+contacts: [Grandparents]    # optional: only these contacts
 endpoints: [Tablette]   # optional: only these screens/people
 show_everyone: true     # optional: the "Everyone" button
 ```
@@ -75,11 +75,12 @@ Wall screens with kiosk control get the calling page but not the settings.
 
 ## Phones (iOS calls)
 
-With the `phone_calls` option on (default), the add-on also installs a small **HA Visio** integration. Each contact becomes a camera entity (`camera.ha_visio_<contact>`), and incoming calls can ring your phones like a real phone call: CallKit on iPhone, with the caller's video and two-way audio once you answer.
+With the `phone_calls` option on (default), the add-on also installs a small **HA Visio** integration. Each contact becomes a camera entity (`camera.ha_visio_<contact>`), and incoming calls can also ring your phones (see below for what each app supports).
 
 1. Update the add-on, then restart Home Assistant when the notification asks for it. The integration then adds itself (**Settings → Devices & services → HA Visio**).
 2. Open **HA Visio → Configure**: pick the phones to ring (their `notify.mobile_app_…` services) and, optionally, which of your screens or people a call must target to ring them.
-3. Phones whose Home Assistant app supports incoming calls (CallKit) go in **Phones with incoming calls**, and need **Settings → Notifications → Incoming calls** turned on in the app. The other phones get a regular notification: **Answer** opens the call in Home Assistant, **Decline** declines it.
+3. By default each phone gets a regular, time-sensitive notification: **Answer** opens the call in Home Assistant, **Decline** declines it. This works with the Home Assistant app from the App Store and Google Play.
+   Native calls (CallKit, the phone rings like a real call) need a Home Assistant iOS app with incoming-call support, which is not in the App Store yet: it was proposed in [home-assistant/iOS#6297](https://github.com/home-assistant/iOS/pull/6297) and waits for the new mobile_app integration. If you build such an app yourself, list the phone in **Phones with incoming calls** and turn on **Settings → Notifications → Incoming calls** in the app.
 4. For the phone's microphone to reach the caller, enable **Settings → System → Labs → Two-way audio**. Without it, the phone can see and hear the caller but cannot talk.
 
 When a phone answers, the other screens stop ringing; when a screen answers, the phones stop ringing. Declining or hanging up on the phone ends the call for the caller too.
@@ -88,13 +89,13 @@ The phone receives the caller's camera and microphone directly from the caller's
 
 ### Voice and video calls
 
-Each target has two buttons: a voice call and a video call. During a call you can turn the camera on or off, flip between the front and back cameras (phones), mute the microphone, and switch between the earpiece and the loudspeaker (phones). A voice call starts on the earpiece, a video call on the loudspeaker.
+Each target has two buttons: a voice call and a video call (SIP phones: voice only). An incoming video call can also be answered with audio only. During a call you can turn the camera on or off at any time (the other side sees it at once), flip between the front and back cameras on phones, mute the microphone, and shrink the call to a floating window.
 
 ### Sound on phones and headsets
 
-During a call, the **Audio** button lists the microphones and, where the browser allows it, where to listen (earpiece, loudspeaker, headset). A Bluetooth headset such as AirPods is used automatically when it is connected.
+On a computer or an Android device, the **Headset** button lists the microphones and, where the browser allows it, the outputs.
 
-On iPhone and iPad, iOS decides where the sound goes: the loudspeaker, or a connected headset (AirPods, wired), which it picks by itself. A web page cannot choose the earpiece there, so the call screen offers no output choice. Native calls in the Home Assistant app (CallKit) will bring the earpiece. To get the usual earpiece / speaker / AirPods choice of a phone call, answer in the Home Assistant app (CallKit), as described above.
+On iPhone and iPad, iOS decides where the sound goes: the loudspeaker, or a connected headset (AirPods, wired), which it picks by itself. A web page cannot select the earpiece there, so the call screen offers no output choice. The earpiece needs native calls (CallKit) in the Home Assistant app, see **Phones** above.
 
 ## SIP phones
 
@@ -170,7 +171,7 @@ A phone that checks the PBX certificate (TLS) needs one issued for the name it c
 
 ## Network
 
-- Each add-on listens on port **8100** (peer link). It must be reachable from the other instance: same LAN, VPN, or UniFi Site Magic. The two sites must use different IP ranges.
+- Each add-on listens on port **8100** (peer link). It must be reachable from the other instance: same LAN, or a VPN between the sites (WireGuard, Tailscale, a site-to-site VPN of your router…). The two sites must use different IP ranges.
 - WebRTC media needs the browsers of both sites to reach each other directly: true on a site-to-site VPN. STUN/TURN servers are optional; add a `turn:` server only for networks without such a VPN.
 - Camera and microphone need a secure context: Home Assistant opened over **HTTPS** in browsers and the companion app, or `http://127.0.0.1…` on Kiosk Satellite.
 

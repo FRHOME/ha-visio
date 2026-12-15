@@ -1,7 +1,7 @@
 name: HA Visio
-version: "0.6.2"
+version: "0.6.3"
 slug: visio
-description: Video calls between Home Assistant instances, on any screen — no app to install
+description: Voice and video calls between Home Assistant instances, on any screen — no app to install
 url: https://github.com/FRHOME/ha-visio
 arch:
   - aarch64

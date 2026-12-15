@@ -1,7 +1,7 @@
 """End-to-end: SIP phones through a real Asterisk, with real Chrome pages and two HA Visio instances.
 
 Asterisk plays the phones (see asterisk/extensions.conf): 201 answers and echoes what it hears, 202 is
-busy. Paris has them as "phone" endpoints and is registered to Asterisk; Toulouse has a tablet.
+busy. North has them as "phone" endpoints and is registered to Asterisk; South has a tablet.
 """
 import asyncio, json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,16 +26,16 @@ def ast(cmd):
 
 
 def launch():
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse /tmp/visio-sup-a.log /tmp/visio-sup-b.log; mkdir -p {SHOTS} /tmp/visio-paris", shell=True)
+    subprocess.run(f"rm -rf /tmp/visio-north /tmp/visio-south /tmp/visio-sup-a.log /tmp/visio-sup-b.log; mkdir -p {SHOTS} /tmp/visio-north", shell=True)
     procs.append(subprocess.Popen([os.path.join(HERE, "asterisk", "start.sh")]))
     time.sleep(4)
-    with open("/tmp/visio-paris/options.json", "w") as f:
-        json.dump({"instance_name": "paris", "ring_duration": 20, "log_level": "debug",
+    with open("/tmp/visio-north/options.json", "w") as f:
+        json.dump({"instance_name": "north", "ring_duration": 20, "log_level": "debug",
                    "sip_server": "ws://127.0.0.1:8088/ws", "sip_username": "visio", "sip_password": "visio-secret",
                    "sip_domain": "127.0.0.1"}, f)
     for port, log in ((19000, "/tmp/visio-sup-a.log"), (29000, "/tmp/visio-sup-b.log")):
         procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), str(port), log]))
-    for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):
+    for name, ing, peer, sup in (("north", 18099, 18100, 19000), ("south", 28099, 28100, 29000)):
         procs.append(subprocess.Popen([os.path.join(HERE, "run.sh"), name, str(ing), str(peer), str(sup)]))
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_frontend.py"), "28300", "28099", "tab"]))
     time.sleep(2.5)
@@ -50,9 +50,9 @@ async def setup():
         await post(B, "/api/endpoints", {"name": "Tablette salon", "kind": "screen", "match_user_agent": "KioskSatellite"})
         echo = await post(A, "/api/endpoints", {"name": "Echo Salon", "kind": "phone", "sip_number": "201"})
         busy = await post(A, "/api/endpoints", {"name": "Phone busy", "kind": "phone", "sip_number": "202", "ring_all": False})
-        lucas = await post(A, "/api/endpoints", {"name": "Lucas", "kind": "person", "match_users": ["lucas"], "ring_all": False})
-        drop = await post(A, "/api/endpoints", {**echo, "answer_service": "esphome.echo_salon_phone_answer", "drop_in_from": [lucas["id"]]})
-        check(drop["drop_in_from"] == [lucas["id"]] and drop["answer_service"] == "esphome.echo_salon_phone_answer",
+        alice = await post(A, "/api/endpoints", {"name": "Alice", "kind": "person", "match_users": ["alice"], "ring_all": False})
+        drop = await post(A, "/api/endpoints", {**echo, "answer_service": "esphome.echo_salon_phone_answer", "drop_in_from": [alice["id"]]})
+        check(drop["drop_in_from"] == [alice["id"]] and drop["answer_service"] == "esphome.echo_salon_phone_answer",
               "a phone keeps who may drop in and its answer action")
         err = await post(A, "/api/endpoints", {**echo, "answer_service": "not a service"}, status=400)
         check("domain.action" in err, "a wrong answer action is refused")
@@ -67,7 +67,7 @@ async def setup():
         async with s.get(A + "/api/state") as r:
             st = await r.json()
         check(st["admin"]["contacts"][0]["dial"] == "901", "the contact gets dial code 901")
-        check(st["admin"]["sip"]["registered"] is True, f"Paris is registered to the PBX {st['admin']['sip']}")
+        check(st["admin"]["sip"]["registered"] is True, f"North is registered to the PBX {st['admin']['sip']}")
 
 
 AUDIO_JS = """async () => {
@@ -103,7 +103,7 @@ async def main():
         browser = await p.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=[
             "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
         ca = await browser.new_context(viewport={"width": 1000, "height": 700}, locale="fr-FR",
-                                       extra_http_headers={"X-Remote-User-Name": "lucas", "X-Remote-User-Display-Name": "Lucas"})
+                                       extra_http_headers={"X-Remote-User-Name": "alice", "X-Remote-User-Display-Name": "Alice"})
         cb = await browser.new_context(viewport={"width": 1000, "height": 700}, locale="fr-FR",
                                        user_agent="Mozilla/5.0 (Linux; Android 13) KioskSatellite/1.4 Chrome/120")
         for c in (ca, cb):
@@ -128,7 +128,7 @@ async def main():
         check(True, "the Add button opens the form and saves a SIP phone")
         await pa.click("#btnBack")
 
-        print("Toulouse tablet calls the Echo in Paris")
+        print("South tablet calls the Echo in North")
         await pb.locator(".target", has_text="Echo Salon").locator(".kind").last.click()
         await pb.wait_for_selector("#call.on", timeout=15000)
         check(True, "the phone picked up and the call is active")
@@ -146,7 +146,7 @@ async def main():
         check("Occup" in await pb.locator("#endTitle").inner_text(), "a busy phone shows busy")
         await pb.wait_for_selector("#home.on", timeout=8000)
 
-        print("The phone calls Toulouse (dial code 901)")
+        print("The phone calls South (dial code 901)")
         ast("channel originate Local/901@from-phones extension echo@phone-side")
         await pb.wait_for_selector("#in.on", timeout=10000)
         title = await pb.locator("#inTitle").inner_text()
@@ -160,7 +160,7 @@ async def main():
         check(True, "the phone hanging up ends the call on the tablet")
         await pb.wait_for_selector("#home.on", timeout=8000)
 
-        print("The phone calls Toulouse, the tablet declines")
+        print("The phone calls South, the tablet declines")
         ast("channel originate Local/901@from-phones extension echo@phone-side")
         await pb.wait_for_selector("#in.on", timeout=10000)
         await pb.click("#btnDecline")
@@ -173,29 +173,29 @@ async def main():
         check(channels() == 0, "an unknown dial code is refused")
 
         answers = lambda: open("/tmp/visio-sup-a.log").read().count("services/esphome/echo_salon_phone_answer")
-        check(answers() == 0, "a call from Toulouse does not drop in")
-        print("Paris calls its own Echo, the phone hangs up")
+        check(answers() == 0, "a call from South does not drop in")
+        print("North calls its own Echo, the phone hangs up")
         await pa.wait_for_selector(".target:not(.dim) .kind")
         await pa.locator(".target", has_text="Echo Salon").locator(".kind").last.click()
         await pa.wait_for_selector("#call.on", timeout=15000)
-        await audio_flows(pa, "Paris hears its phone")
-        check(answers() == 1, "Lucas calling drops in: the answer action is called once")
+        await audio_flows(pa, "North hears its phone")
+        check(answers() == 1, "Alice calling drops in: the answer action is called once")
         ast("channel request hangup all")
         await pa.wait_for_selector("#end.on", timeout=8000)
         check(True, "the phone hanging up ends the local call")
 
-        print("The phone calls a local person (Lucas, dial code 803)")
+        print("The phone calls a local person (Alice, dial code 803)")
         await pa.wait_for_selector("#home.on", timeout=8000)
         ast("channel originate Local/803@from-phones extension echo@phone-side")
         await pa.wait_for_selector("#in.on", timeout=10000)
         await pa.click("#btnAccept")
         await pa.wait_for_selector("#call.on", timeout=10000)
-        await audio_flows(pa, "Lucas hears the phone")
+        await audio_flows(pa, "Alice hears the phone")
         await pa.click("#btnHang")
         await asyncio.sleep(1.5)
-        check(channels() == 0, "Lucas hanging up ends the SIP call")
+        check(channels() == 0, "Alice hanging up ends the SIP call")
 
-        print("Dashboard module: the Toulouse tablet calls the Echo, then the Echo calls it")
+        print("Dashboard module: the South tablet calls the Echo, then the Echo calls it")
         await pb.close()
         card = await cb.new_page()
         card.on("pageerror", lambda e: errors.append(str(e)))

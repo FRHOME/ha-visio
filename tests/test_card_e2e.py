@@ -11,12 +11,12 @@ procs = []
 
 
 def launch():
-    subprocess.run(f"rm -rf /tmp/visio-paris /tmp/visio-toulouse; mkdir -p {SHOTS}", shell=True)
+    subprocess.run(f"rm -rf /tmp/visio-north /tmp/visio-south; mkdir -p {SHOTS}", shell=True)
     for port, log in ((19000, "/tmp/visio-sup-a.log"), (29000, "/tmp/visio-sup-b.log")):
         procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_supervisor.py"), str(port), log]))
-    for name, ing, peer, sup in (("paris", 18099, 18100, 19000), ("toulouse", 28099, 28100, 29000)):
+    for name, ing, peer, sup in (("north", 18099, 18100, 19000), ("south", 28099, 28100, 29000)):
         procs.append(subprocess.Popen([os.path.join(HERE, "run.sh"), name, str(ing), str(peer), str(sup)]))
-    procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_frontend.py"), "18300", "18099", "lucas"]))
+    procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_frontend.py"), "18300", "18099", "alice"]))
     procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "fake_frontend.py"), "28300", "28099", "tab"]))
     time.sleep(2.5)
 
@@ -29,7 +29,7 @@ async def setup():
                 return await r.json()
         await post(B, "/api/endpoints", {"name": "Tablette", "kind": "screen", "match_user_agent": "KioskSatellite", "turn_off": ["switch.screensaver"]})
         await post(B, "/api/endpoints", {"name": "Papa", "kind": "person", "match_users": ["papa"]})
-        await post(A, "/api/endpoints", {"name": "Lucas", "kind": "person", "match_users": ["lucas"]})
+        await post(A, "/api/endpoints", {"name": "Alice", "kind": "person", "match_users": ["alice"]})
         inv = await post(A, "/api/invite", {"url": "http://127.0.0.1:18100"})
         await post(B, "/api/join", {"code": inv["code"], "url": "http://127.0.0.1:28100"})
 
@@ -61,13 +61,13 @@ async def main():
         assert "supervisor/api /ingress/session" in used, used
         print("  OK   the card falls back to the Supervisor API on older Home Assistant")
         await older.close()
-        await pa.screenshot(path=f"{SHOTS}/c1_card_paris.png")
+        await pa.screenshot(path=f"{SHOTS}/c1_card_north.png")
         tb = await pb.locator("ha-visio-card .pill").all_inner_texts()
-        print("Toulouse tablet card buttons:", tb)
+        print("South tablet card buttons:", tb)
         assert "Tablette" not in [x.strip() for x in tb], "the tablet must not list itself"
-        print("Paris card buttons:", await pa.locator("ha-visio-card .pill").all_inner_texts())
+        print("North card buttons:", await pa.locator("ha-visio-card .pill").all_inner_texts())
 
-        print("Call Paris → Toulouse tablet")
+        print("Call North → South tablet")
         await pa.locator("ha-visio-card .pill", has_text="Tablette").locator("button.kind").last.click()
         await pb.locator("ha-visio-overlay #answer").wait_for(timeout=8000)
         await pa.locator("ha-visio-overlay .banner").wait_for()
@@ -92,16 +92,16 @@ async def main():
         await pb.locator("ha-visio-overlay #mic").count()
         await pa.locator("ha-visio-overlay #hangup").click()
         await pb.locator("ha-visio-overlay .note").wait_for(timeout=8000)
-        print("Toulouse after hangup:", await pb.locator("ha-visio-overlay .note").first.inner_text())
+        print("South after hangup:", await pb.locator("ha-visio-overlay .note").first.inner_text())
 
-        print("Call Toulouse → Paris (Lucas), declined")
+        print("Call South → North (Alice), declined")
         await asyncio.sleep(3.2)
-        await pb.locator("ha-visio-card .pill", has_text="Lucas").locator("button.kind").last.click()
+        await pb.locator("ha-visio-card .pill", has_text="Alice").locator("button.kind").last.click()
         await pa.locator("ha-visio-overlay #decline").wait_for(timeout=8000)
-        print("Paris banner:", (await pa.locator("ha-visio-overlay .who").inner_text()).replace("\n", " / "))
+        print("North banner:", (await pa.locator("ha-visio-overlay .who").inner_text()).replace("\n", " / "))
         await pa.locator("ha-visio-overlay #decline").click()
         await pb.locator("ha-visio-overlay .note", has_text="refusé").wait_for(timeout=8000)
-        print("Toulouse sees: Appel refusé")
+        print("South sees: Appel refusé")
         await browser.close()
     print("JS errors:", errors or "none")
     return not errors

@@ -1,7 +1,7 @@
 configuration:
   instance_name:
     name: Name of this Home Assistant
-    description: How the other instances see this one (e.g. Paris, Toulouse, Grandparents).
+    description: How the other instances see this one (e.g. Home, Holiday house, Grandparents).
   peer_url:
     name: Peer address of this Home Assistant
     description: "Address the other instances use to reach this one, e.g. http://192.168.1.10:8100. Pre-filled when you create an invitation if left empty."
